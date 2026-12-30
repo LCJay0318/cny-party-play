@@ -1336,3 +1336,402 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   多遊戲切換列、印加寶藏與語破天機專屬元件樣式
+   ========================================================================== */
+
+.game-item.selectable {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.game-item.selectable:hover {
+  border-color: var(--border-strong);
+  background: #fffdf9;
+}
+
+.game-item.selectable.active {
+  border-color: var(--red-primary);
+  background: #fff6f3;
+  box-shadow: 0 4px 12px rgba(196, 39, 43, 0.12);
+}
+
+.game-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.game-tab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border-radius: 13px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-paper);
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.game-tab-btn span.tab-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.game-tab-btn.active {
+  border-color: var(--red-primary);
+  background: var(--red-soft);
+  color: var(--red-deep);
+  box-shadow: 0 4px 12px rgba(196, 39, 43, 0.14);
+}
+
+.game-tab-btn:disabled {
+  opacity: 0.72;
+  cursor: default;
+}
+
+/* 印加寶藏 */
+.incan-event-card {
+  padding: 15px 16px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(155deg, #fffdf8 0%, #fbf0da 100%);
+  border: 1.5px solid rgba(184, 130, 30, 0.4);
+  box-shadow: var(--shadow-sm);
+}
+
+.incan-event-card.warn {
+  background: linear-gradient(155deg, #fff9ee 0%, #fde9c5 100%);
+  border-color: rgba(194, 109, 11, 0.55);
+}
+
+.incan-event-card.bust {
+  background: linear-gradient(155deg, #c92a2e 0%, #92171b 100%);
+  border-color: #92171b;
+  color: #fffaf0;
+  box-shadow: var(--shadow-red);
+}
+
+.incan-event-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.incan-event-icon {
+  font-size: 34px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.incan-event-head h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.incan-event-head p {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+.returned-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(140, 105, 65, 0.3);
+}
+
+.returned-pill {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.incan-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.stat-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 10px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stat-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.stat-value {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.stat-value.accent {
+  color: var(--red-primary);
+}
+
+.stat-value.jade {
+  color: var(--jade);
+}
+
+.stat-value.gold {
+  color: var(--gold);
+}
+
+.incan-choice-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 10px;
+  border-radius: 16px;
+  border: 2px solid transparent;
+  font-family: var(--font-sans);
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.15s ease;
+}
+
+.choice-btn:active {
+  transform: scale(0.97);
+}
+
+.choice-btn .choice-icon {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.choice-btn strong {
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.choice-btn small {
+  font-size: 12px;
+  opacity: 0.9;
+  line-height: 1.35;
+}
+
+.choice-btn.explore {
+  background: linear-gradient(160deg, #c92a2e 0%, #9b1a1f 100%);
+  color: #fffaf0;
+  box-shadow: var(--shadow-red);
+}
+
+.choice-btn.retreat {
+  background: linear-gradient(160deg, #1f825c 0%, #155c40 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(30, 122, 86, 0.24);
+}
+
+.trail-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.trail-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  padding: 8px 8px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-paper);
+  text-align: center;
+}
+
+.trail-card.treasure {
+  background: #fff9ec;
+  border-color: rgba(184, 130, 30, 0.45);
+}
+
+.trail-card.artifact {
+  background: #fef3dc;
+  border-color: #d9a441;
+}
+
+.trail-card.trap {
+  background: #fdf0ee;
+  border-color: rgba(196, 39, 43, 0.4);
+}
+
+.trail-card.trap.dup {
+  background: var(--red-primary);
+  border-color: var(--red-deep);
+  color: #fffaf0;
+}
+
+.trail-card.latest {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(68, 34, 24, 0.14);
+}
+
+.trail-icon {
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.trail-label {
+  font-size: 11px;
+  font-weight: 800;
+  margin-top: 3px;
+}
+
+/* 語破天機 */
+.jo-guesser-wait {
+  padding: 26px 18px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(155deg, #fffaf2 0%, #f8e8cc 100%);
+  border: 1.5px solid rgba(184, 130, 30, 0.42);
+  text-align: center;
+}
+
+.jo-guesser-wait h3 {
+  margin: 4px 0 8px;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.jo-guesser-wait p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-secondary);
+}
+
+.jo-secret-banner {
+  padding: 18px 16px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(160deg, #fffdf8 0%, #fbf0da 100%);
+  border: 2px solid var(--red-primary);
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.jo-secret-banner.compact {
+  padding: 12px 14px;
+}
+
+.jo-secret-kicker {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  margin-bottom: 4px;
+}
+
+.jo-secret-word {
+  font-family: var(--font-serif);
+  font-size: 36px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--red-deep);
+  line-height: 1.25;
+  margin-bottom: 6px;
+}
+
+.jo-secret-banner.compact .jo-secret-word {
+  font-size: 26px;
+  margin-bottom: 0;
+}
+
+.clue-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.clue-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 14px 10px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(30, 122, 86, 0.35);
+  background: var(--jade-soft);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.15s ease, background 0.15s ease;
+}
+
+.clue-tile.static {
+  cursor: default;
+}
+
+.clue-tile:active:not(.static) {
+  transform: scale(0.97);
+}
+
+.clue-tile.eliminated {
+  border-color: rgba(196, 39, 43, 0.35);
+  background: #f2ebe6;
+  color: var(--ink-muted);
+}
+
+.clue-tile.eliminated .clue-tile-word {
+  text-decoration: line-through;
+  color: var(--red-primary);
+}
+
+.clue-tile-author {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.clue-tile-word {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.clue-tile-status {
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.rules-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+}

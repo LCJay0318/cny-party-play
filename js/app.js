@@ -1,6 +1,6 @@
 import { getActiveFirebaseConfig, getPreferredMode } from './config.js';
 import { createTransport, generateRoomCode } from './transport/interface.js';
-import { GAME_REGISTRY } from './games/registry.js';
+import { GAME_REGISTRY, getGameMeta } from './games/registry.js';
 import { WORD_PACKS } from './games/undercover/words.js';
 import {
   AVATAR_LIST,
@@ -16,6 +16,28 @@ import {
   getRandomBotLine,
   roleLabel,
 } from './games/undercover/engine.js';
+import {
+  INCAN_DEFAULT_SETTINGS,
+  buildNewIncanMatch,
+  startExpeditionRound,
+  resolveIncanStep,
+  buildIncanGameOver,
+  decideBotIncanChoice,
+} from './games/incan_gold/engine.js';
+import { JUST_ONE_PACKS } from './games/just_one/words.js';
+import {
+  JUST_ONE_DEFAULT_SETTINGS,
+  buildNewJustOneMatch,
+  startJustOneRound,
+  collectAndDedupeClues,
+  isGuessExactMatch,
+  buildJustOneRoundEnd,
+  buildJustOneGameOver,
+  pickBotClueWord,
+  simulateBotGuess,
+} from './games/just_one/engine.js';
+import { renderIncanView } from './ui/render-incan.js';
+import { renderJustOneView } from './ui/render-justone.js';
 import { createQrSvg } from './utils/qrcode.js';
 import { soundFX } from './utils/sound.js';
 
@@ -34,6 +56,7 @@ const state = {
 
   // Local UI state
   profile: loadProfile(),
+  selectedGameId: 'undercover',
   joinCodeInput: readRoomFromUrl(),
   wordRevealed: false,
   miniPeekOpen: false,
@@ -41,6 +64,7 @@ const state = {
   busy: false,
   errorMsg: '',
   lastPhaseKey: '',
+  handledJoToggleTs: 0,
   unsubs: [],
   botTimer: null,
   countdownTimer: null,
@@ -73,8 +97,7 @@ function saveProfile() {
 
 function readRoomFromUrl() {
   const params = new URLSearchParams(window.location.search);
-  const code = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-  return code;
+  return (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 }
 
 function buildInviteUrl(roomCode) {
@@ -110,6 +133,39 @@ function openModal(id) {
 
 function closeModal(id) {
   document.getElementById(id)?.classList.add('hidden');
+}
+
+function openRulesModal(activeGameId = null) {
+  const initialId = activeGameId || state.publicState?.gameId || state.selectedGameId || 'undercover';
+  renderRulesModalContent(initialId);
+  openModal('rules-modal');
+}
+
+function renderRulesModalContent(gameId) {
+  const meta = getGameMeta(gameId);
+  const body = document.getElementById('rules-modal-body');
+  if (!body) return;
+  body.innerHTML = `
+    <div class="rules-tabs" id="rules-tabs">
+      ${GAME_REGISTRY.map(
+        (g) => `
+        <button type="button" class="game-tab-btn ${g.id === meta.id ? 'active' : ''}" data-rule-game="${g.id}">
+          <span class="tab-icon">${g.icon}</span>
+          <span>${escapeHtml(g.name)}</span>
+        </button>`
+      ).join('')}
+    </div>
+    <ol class="rules-list">
+      ${meta.rules.map((r) => `<li>${r}</li>`).join('')}
+    </ol>
+    <button type="button" class="btn btn-primary btn-full" data-close-modal="rules-modal">了解，開玩！</button>
+  `;
+  document.getElementById('rules-tabs')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-rule-game]');
+    if (!btn) return;
+    soundFX.tap();
+    renderRulesModalContent(btn.dataset.ruleGame);
+  });
 }
 
 async function ensureTransport(forceReinit = false) {
@@ -159,26 +215,27 @@ async function subscribeToRoom(roomCode) {
         return;
       }
       const prevPhase = state.publicState?.game?.phase;
-      const prevRound = state.publicState?.game?.round;
       const prevMatch = state.publicState?.game?.matchId;
 
       state.publicState = pub;
 
-      // 階段切換時重置本機 UI 暫存與播放提示音
-      const nextPhase = pub.game?.phase;
-      const phaseKey = `${pub.game?.matchId}_${nextPhase}_${pub.game?.round}_${pub.game?.tieRound}`;
+      const g = pub.game || {};
+      const nextPhase = g.phase;
+      const phaseKey = `${pub.gameId}_${g.matchId}_${nextPhase}_${g.round || 0}_${g.tieRound || 0}_${g.expedition || 0}_${g.step || 0}`;
       if (phaseKey !== state.lastPhaseKey) {
         state.lastPhaseKey = phaseKey;
         clearTimeout(state.botTimer);
         state.botTimer = null;
         state.miniPeekOpen = false;
-        if (nextPhase === 'reveal' && prevMatch !== pub.game?.matchId) {
+        if (nextPhase === 'reveal' && prevMatch !== g.matchId) {
           state.wordRevealed = false;
           soundFX.flip();
-        } else if (nextPhase === 'vote') {
+        } else if (nextPhase === 'vote' || nextPhase === 'jo_clue') {
           state.selectedVoteTarget = null;
           soundFX.tap();
-        } else if (nextPhase === 'vote_result') {
+        } else if (nextPhase === 'incan_decide' || nextPhase === 'jo_review' || nextPhase === 'jo_guess') {
+          soundFX.flip();
+        } else if (nextPhase === 'vote_result' || nextPhase === 'incan_round_end' || nextPhase === 'jo_round_end') {
           soundFX.reveal();
         } else if (nextPhase === 'gameover') {
           soundFX.win();
@@ -187,7 +244,6 @@ async function subscribeToRoom(roomCode) {
         }
       }
 
-      // 若自己是房主，確保已訂閱 actions 並執行自動進程檢查
       ensureHostSubscriptions();
       render();
       scheduleHostChecks();
@@ -225,8 +281,16 @@ function ensureHostSubscriptions() {
 }
 
 async function getOrLoadHostMeta() {
-  const matchId = state.publicState?.game?.matchId;
-  if (state.hostMetaCache && state.hostMetaCache.matchId === matchId) {
+  const g = state.publicState?.game;
+  const matchId = g?.matchId;
+  const round = g?.round || 0;
+  const exp = g?.expedition || 0;
+  if (
+    state.hostMetaCache &&
+    state.hostMetaCache.matchId === matchId &&
+    (state.hostMetaCache.round || 0) === round &&
+    (state.hostMetaCache.expedition || 0) === exp
+  ) {
     return state.hostMetaCache;
   }
   const loaded = await state.transport.getHostMeta(state.roomCode);
@@ -235,23 +299,23 @@ async function getOrLoadHostMeta() {
 }
 
 /**
- * 房主自動化狀態協調器：
- * 1. 統計「看詞已準備」人數，全員準備好自動進入發言階段
- * 2. 監聽目前發言者按下「講完了」，自動切換下一位或進入投票
- * 3. 統計「匿名投票」進度，全員投完自動開票
- * 4. 若房內有 AI 試玩機器人，自動替機器人完成操作方便測試
+ * 房主自動化狀態協調器（支援《誰是臥底》、《印加寶藏》、《語破天機》三款遊戲）
  */
+let hostCheckTimer = null;
 function scheduleHostChecks() {
   if (!isHost() || !state.publicState) return;
-  const pub = state.publicState;
-  const game = pub.game;
+  const game = state.publicState.game;
   if (!game || game.phase === 'lobby' || game.phase === 'gameover') return;
 
-  queueMicrotask(() => {
-    if (!state.hostTransitionLock) {
-      void runHostCoordination();
+  clearTimeout(hostCheckTimer);
+  hostCheckTimer = setTimeout(() => {
+    hostCheckTimer = null;
+    if (state.hostTransitionLock) {
+      scheduleHostChecks();
+      return;
     }
-  });
+    void runHostCoordination();
+  }, 25);
 }
 
 async function runHostCoordination() {
@@ -259,10 +323,10 @@ async function runHostCoordination() {
   const pub = state.publicState;
   const game = pub.game;
   const actions = state.actions || {};
-  const alive = getAlivePlayers(pub);
 
-  // 1. 看秘密詞階段
+  // ==================== 遊戲 1：《誰是臥底》 ====================
   if (game.phase === 'reveal') {
+    const alive = getAlivePlayers(pub);
     const readyIds = alive
       .filter((p) => p.isBot || actions[p.id]?.readyMatchId === game.matchId)
       .map((p) => p.id);
@@ -301,8 +365,8 @@ async function runHostCoordination() {
     return;
   }
 
-  // 2. 輪流描述階段
   if (game.phase === 'describe') {
+    const alive = getAlivePlayers(pub);
     const aliveSet = new Set(alive.map((p) => p.id));
     const activeOrder = (game.turnOrder || []).filter((id) => aliveSet.has(id));
     const currentIdx = game.currentSpeakerIndex || 0;
@@ -316,25 +380,23 @@ async function runHostCoordination() {
     const speakKey = `${game.matchId}_${game.round}_${speakerId}`;
     const speakerAction = actions[speakerId];
     if (speakerAction?.doneSpeakKey === speakKey) {
-      const clueText = (speakerAction.clueText || '').trim();
-      await hostAdvanceSpeaker(clueText, speakerId);
+      await hostAdvanceSpeaker((speakerAction.clueText || '').trim(), speakerId);
       return;
     }
 
-    // 若輪到 AI 試玩機器人，自動延遲模擬發言
     const speaker = pub.players?.[speakerId];
     if (speaker?.isBot && !state.botTimer) {
       state.botTimer = setTimeout(async () => {
         state.botTimer = null;
         if (!isHost() || state.publicState?.game?.phase !== 'describe') return;
         await hostAdvanceSpeaker(getRandomBotLine(), speakerId);
-      }, 1500);
+      }, 1400);
     }
     return;
   }
 
-  // 3. 全員匿名投票階段
   if (game.phase === 'vote') {
+    const alive = getAlivePlayers(pub);
     const voteKey = `${game.matchId}_${game.round}_${game.tieRound}`;
     const botsNeedVote = alive.filter((p) => p.isBot && actions[p.id]?.voteKey !== voteKey);
     if (botsNeedVote.length > 0 && !state.botTimer) {
@@ -355,7 +417,7 @@ async function runHostCoordination() {
             });
           }
         }
-      }, 850);
+      }, 800);
     }
 
     const votedIds = alive
@@ -380,8 +442,181 @@ async function runHostCoordination() {
         state.hostTransitionLock = false;
       }
     }
+    return;
+  }
+
+  // ==================== 遊戲 2：《印加寶藏》 ====================
+  if (game.phase === 'incan_decide') {
+    const inCaveIds = game.inCaveIds || [];
+    const stepKey = `${game.matchId}_${game.expedition}_${game.step}`;
+
+    const botsNeedDecide = inCaveIds.filter((uid) => {
+      const p = pub.players?.[uid];
+      return p?.isBot && actions[uid]?.incanKey !== stepKey;
+    });
+
+    if (botsNeedDecide.length > 0 && !state.botTimer) {
+      state.botTimer = setTimeout(async () => {
+        state.botTimer = null;
+        if (!isHost() || state.publicState?.game?.phase !== 'incan_decide') return;
+        for (const botId of botsNeedDecide) {
+          await state.transport.submitAction(state.roomCode, botId, {
+            incanKey: stepKey,
+            incanChoice: decideBotIncanChoice(state.publicState.game, botId),
+          });
+        }
+      }, 750);
+    }
+
+    const decidedIds = inCaveIds.filter((uid) => actions[uid]?.incanKey === stepKey && actions[uid]?.incanChoice);
+    const prevDecided = game.decidedIds || [];
+    const changed = decidedIds.length !== prevDecided.length || decidedIds.some((id) => !prevDecided.includes(id));
+
+    if (decidedIds.length >= inCaveIds.length && inCaveIds.length > 0) {
+      await hostResolveIncanStep();
+      return;
+    }
+
+    if (changed) {
+      state.hostTransitionLock = true;
+      try {
+        await state.transport.updatePublic(state.roomCode, {
+          game: { ...game, decidedIds },
+        });
+      } finally {
+        state.hostTransitionLock = false;
+      }
+    }
+    return;
+  }
+
+  // ==================== 遊戲 3：《語破天機》 ====================
+  if (game.phase === 'jo_clue') {
+    const givers = game.clueGiverIds || [];
+    const clueKey = `${game.matchId}_${game.round}`;
+
+    const botsNeedClue = givers.filter((uid) => {
+      const p = pub.players?.[uid];
+      return p?.isBot && actions[uid]?.joClueKey !== clueKey;
+    });
+
+    if (botsNeedClue.length > 0 && !state.botTimer) {
+      state.botTimer = setTimeout(async () => {
+        state.botTimer = null;
+        if (!isHost() || state.publicState?.game?.phase !== 'jo_clue') return;
+        const meta = await getOrLoadHostMeta();
+        for (const botId of botsNeedClue) {
+          await state.transport.submitAction(state.roomCode, botId, {
+            joClueKey: clueKey,
+            joClueText: pickBotClueWord(meta),
+          });
+        }
+      }, 800);
+    }
+
+    const submittedIds = givers.filter((uid) => actions[uid]?.joClueKey === clueKey && actions[uid]?.joClueText);
+    const prevSub = game.submittedClueIds || [];
+    const changed = submittedIds.length !== prevSub.length || submittedIds.some((id) => !prevSub.includes(id));
+
+    if (submittedIds.length >= givers.length && givers.length > 0) {
+      await hostCollectJustOneClues();
+      return;
+    }
+
+    if (changed) {
+      state.hostTransitionLock = true;
+      try {
+        await state.transport.updatePublic(state.roomCode, {
+          game: { ...game, submittedClueIds: submittedIds },
+        });
+      } finally {
+        state.hostTransitionLock = false;
+      }
+    }
+    return;
+  }
+
+  if (game.phase === 'jo_review') {
+    const roundKey = `${game.matchId}_${game.round}`;
+    const givers = game.clueGiverIds || [];
+
+    // 1. 檢查非房主的提示者是否有手動點選切換消除狀態
+    let newestToggle = null;
+    givers.forEach((uid) => {
+      const act = actions[uid];
+      if (act?.joToggleKey === roundKey && act.joToggleTs > state.handledJoToggleTs) {
+        if (!newestToggle || act.joToggleTs > newestToggle.ts) {
+          newestToggle = { ts: act.joToggleTs, idx: act.joToggleIdx };
+        }
+      }
+    });
+    if (newestToggle) {
+      state.handledJoToggleTs = newestToggle.ts;
+      await hostToggleJustOneClue(newestToggle.idx);
+      return;
+    }
+
+    // 2. 檢查任一提示者按下「亮出提示給猜題者」
+    const approved = givers.some((uid) => actions[uid]?.joApproveKey === roundKey);
+    if (approved) {
+      await hostMoveJustOneToGuess();
+      return;
+    }
+
+    // 3. 若所有提示者都是 AI 機器人（單人當猜題者試玩時），1.2 秒後自動亮出提示
+    const allGiversAreBots = givers.length > 0 && givers.every((uid) => pub.players?.[uid]?.isBot);
+    if (allGiversAreBots && !state.botTimer) {
+      state.botTimer = setTimeout(async () => {
+        state.botTimer = null;
+        if (!isHost() || state.publicState?.game?.phase !== 'jo_review') return;
+        await hostMoveJustOneToGuess();
+      }, 1200);
+    }
+    return;
+  }
+
+  if (game.phase === 'jo_guess') {
+    const roundKey = `${game.matchId}_${game.round}`;
+    const guesserId = game.guesserId;
+    const givers = game.clueGiverIds || [];
+
+    // 1. 猜題者送出文字答案或跳過
+    const gAct = actions[guesserId];
+    if (gAct?.joGuessKey === roundKey) {
+      const meta = await getOrLoadHostMeta();
+      if (gAct.joSkip) {
+        await hostFinishJustOneRound('skip', '');
+      } else {
+        const answer = String(gAct.joGuessWord || '').trim();
+        const outcome = isGuessExactMatch(answer, meta?.secretWord) ? 'correct' : 'wrong';
+        await hostFinishJustOneRound(outcome, answer);
+      }
+      return;
+    }
+
+    // 2. 現場口頭猜題：任一提示者按下「猜對了 / 猜錯了」
+    for (const uid of givers) {
+      const act = actions[uid];
+      if (act?.joJudgeKey === roundKey && (act.joJudge === 'correct' || act.joJudge === 'wrong')) {
+        await hostFinishJustOneRound(act.joJudge, act.joJudge === 'correct' ? '（口頭答對）' : '（口頭答錯）');
+        return;
+      }
+    }
+
+    // 3. 若本輪猜題者是 AI 試玩機器人，1.8 秒後模擬猜題
+    if (pub.players?.[guesserId]?.isBot && !state.botTimer) {
+      state.botTimer = setTimeout(async () => {
+        state.botTimer = null;
+        if (!isHost() || state.publicState?.game?.phase !== 'jo_guess') return;
+        const meta = await getOrLoadHostMeta();
+        const sim = simulateBotGuess(state.publicState.game, meta);
+        await hostFinishJustOneRound(sim.outcome, sim.answer);
+      }, 1800);
+    }
   }
 }
+
+/* ---------- 誰是臥底 Host Actions ---------- */
 
 async function hostAdvanceSpeaker(clueText = '', speakerId = null) {
   if (!isHost() || !state.publicState || state.hostTransitionLock) return;
@@ -490,7 +725,6 @@ async function hostProceedAfterVoteResult() {
 
   state.hostTransitionLock = true;
   try {
-    // 遊戲分出勝負 → 結算紅包積分
     if (vr.winInfo) {
       const hostMeta = await getOrLoadHostMeta();
       const overUpdate = buildGameOverUpdate(pub, hostMeta, vr.winInfo);
@@ -498,7 +732,6 @@ async function hostProceedAfterVoteResult() {
       return;
     }
 
-    // 首次平票 → 進入 PK 投票
     if (vr.isTie && !vr.isFinalTie && vr.tiedIds?.length > 1) {
       await state.transport.updatePublic(state.roomCode, {
         game: {
@@ -513,7 +746,6 @@ async function hostProceedAfterVoteResult() {
       return;
     }
 
-    // 繼續下一輪發言
     await state.transport.updatePublic(state.roomCode, {
       game: {
         ...pub.game,
@@ -531,6 +763,157 @@ async function hostProceedAfterVoteResult() {
     state.hostTransitionLock = false;
   }
 }
+
+/* ---------- 印加寶藏 Host Actions ---------- */
+
+async function hostResolveIncanStep() {
+  if (!isHost() || !state.publicState || state.hostTransitionLock) return;
+  state.hostTransitionLock = true;
+  try {
+    const pub = state.publicState;
+    const hostMeta = await getOrLoadHostMeta();
+    const actions = await state.transport.getActions(state.roomCode);
+    const { nextGame, nextHostMeta } = resolveIncanStep(pub, actions, hostMeta);
+    state.hostMetaCache = nextHostMeta;
+    await state.transport.writeHostMeta(state.roomCode, nextHostMeta);
+    await state.transport.updatePublic(state.roomCode, { game: nextGame });
+  } finally {
+    state.hostTransitionLock = false;
+  }
+}
+
+async function hostNextIncanExpedition() {
+  if (!isHost() || !state.publicState || state.hostTransitionLock) return;
+  state.hostTransitionLock = true;
+  try {
+    const pub = state.publicState;
+    const game = pub.game;
+    if (game.expedition >= game.totalExpeditions) {
+      const over = buildIncanGameOver(pub);
+      await state.transport.updatePublic(state.roomCode, over);
+      return;
+    }
+
+    const meta = await getOrLoadHostMeta();
+    const next = startExpeditionRound({
+      matchId: game.matchId,
+      expedition: game.expedition + 1,
+      totalExpeditions: game.totalExpeditions,
+      enableArtifacts: meta?.enableArtifacts ?? true,
+      players: getOrderedPlayers(pub),
+      banked: game.bankedGems || {},
+      removedTraps: meta?.removedTraps || [],
+      usedArtifacts: meta?.usedArtifacts || [],
+    });
+    state.hostMetaCache = next.hostMeta;
+    await state.transport.clearActions(state.roomCode);
+    await state.transport.writeHostMeta(state.roomCode, next.hostMeta);
+    await state.transport.updatePublic(state.roomCode, { game: next.game });
+  } finally {
+    state.hostTransitionLock = false;
+  }
+}
+
+/* ---------- 語破天機 Host Actions ---------- */
+
+async function hostCollectJustOneClues() {
+  if (!isHost() || !state.publicState || state.hostTransitionLock) return;
+  state.hostTransitionLock = true;
+  try {
+    const pub = state.publicState;
+    const actions = await state.transport.getActions(state.roomCode);
+    const clues = collectAndDedupeClues(pub, actions);
+    await state.transport.updatePublic(state.roomCode, {
+      game: {
+        ...pub.game,
+        phase: 'jo_review',
+        clues,
+      },
+    });
+  } finally {
+    state.hostTransitionLock = false;
+  }
+}
+
+async function hostToggleJustOneClue(clueIdx) {
+  if (!isHost() || !state.publicState || state.hostTransitionLock) return;
+  const clues = [...(state.publicState.game?.clues || [])];
+  if (!clues[clueIdx]) return;
+  clues[clueIdx] = { ...clues[clueIdx], eliminated: !clues[clueIdx].eliminated };
+  state.hostTransitionLock = true;
+  try {
+    await state.transport.updatePublic(state.roomCode, {
+      game: { ...state.publicState.game, clues },
+    });
+  } finally {
+    state.hostTransitionLock = false;
+  }
+}
+
+async function hostMoveJustOneToGuess() {
+  if (!isHost() || !state.publicState || state.hostTransitionLock) return;
+  state.hostTransitionLock = true;
+  try {
+    await state.transport.updatePublic(state.roomCode, {
+      game: { ...state.publicState.game, phase: 'jo_guess' },
+    });
+  } finally {
+    state.hostTransitionLock = false;
+  }
+}
+
+async function hostFinishJustOneRound(outcome, guesserAnswer) {
+  if (!isHost() || !state.publicState || state.hostTransitionLock) return;
+  state.hostTransitionLock = true;
+  try {
+    const pub = state.publicState;
+    const meta = await getOrLoadHostMeta();
+    const patch = buildJustOneRoundEnd(pub, meta, outcome, guesserAnswer);
+    await state.transport.updatePublic(state.roomCode, patch);
+  } finally {
+    state.hostTransitionLock = false;
+  }
+}
+
+async function hostNextJustOneRound() {
+  if (!isHost() || !state.publicState || state.hostTransitionLock) return;
+  state.hostTransitionLock = true;
+  try {
+    const pub = state.publicState;
+    const game = pub.game;
+    if (game.round >= game.totalRounds) {
+      const over = buildJustOneGameOver(pub);
+      await state.transport.updatePublic(state.roomCode, over);
+      return;
+    }
+
+    const settings = { ...JUST_ONE_DEFAULT_SETTINGS, ...(pub.justOneSettings || {}) };
+    const next = startJustOneRound({
+      matchId: game.matchId,
+      round: game.round + 1,
+      totalRounds: game.totalRounds,
+      wordPack: settings.wordPack,
+      guesserOrder: game.guesserOrder || getOrderedPlayers(pub).map((p) => p.id),
+      players: getOrderedPlayers(pub),
+      usedWords: pub.usedJustOneWords || [],
+      teamCorrect: game.teamCorrect || 0,
+      history: game.history || [],
+    });
+
+    state.hostMetaCache = next.hostMeta;
+    await state.transport.clearActions(state.roomCode);
+    await state.transport.writeHostMeta(state.roomCode, next.hostMeta);
+    await state.transport.writeSecrets(state.roomCode, next.secretsByUid);
+    await state.transport.updatePublic(state.roomCode, {
+      usedJustOneWords: next.nextUsedWords,
+      game: next.game,
+    });
+  } finally {
+    state.hostTransitionLock = false;
+  }
+}
+
+/* ---------- Room Lifecycle Handlers ---------- */
 
 async function handleCreateRoom() {
   const name = state.profile.name.trim();
@@ -563,7 +946,14 @@ async function handleCreateRoom() {
       joinedAt: Date.now(),
     };
 
-    const initial = createInitialRoomState({ roomCode: code, hostPlayer });
+    const initial = createInitialRoomState({
+      roomCode: code,
+      hostPlayer,
+      gameId: state.selectedGameId,
+    });
+    initial.incanSettings = { ...INCAN_DEFAULT_SETTINGS };
+    initial.justOneSettings = { ...JUST_ONE_DEFAULT_SETTINGS };
+
     await state.transport.createRoom(code, initial);
     soundFX.join();
     await subscribeToRoom(code);
@@ -635,10 +1025,29 @@ async function handleJoinRoom(codeOverride = null) {
 
 async function handleStartGame() {
   if (!isHost() || !state.publicState) return;
+  const gameId = state.publicState.gameId || 'undercover';
   try {
+    await state.transport.clearActions(state.roomCode);
+
+    if (gameId === 'incan_gold') {
+      const { nextPublicPatch, hostMeta } = buildNewIncanMatch(state.publicState);
+      state.hostMetaCache = hostMeta;
+      await state.transport.writeHostMeta(state.roomCode, hostMeta);
+      await state.transport.updatePublic(state.roomCode, nextPublicPatch);
+      return;
+    }
+
+    if (gameId === 'just_one') {
+      const { nextPublicPatch, secretsByUid, hostMeta } = buildNewJustOneMatch(state.publicState);
+      state.hostMetaCache = hostMeta;
+      await state.transport.writeHostMeta(state.roomCode, hostMeta);
+      await state.transport.writeSecrets(state.roomCode, secretsByUid);
+      await state.transport.updatePublic(state.roomCode, nextPublicPatch);
+      return;
+    }
+
     const { nextPublicPatch, secretsByUid, hostMeta } = buildNewMatch(state.publicState);
     state.hostMetaCache = hostMeta;
-    await state.transport.clearActions(state.roomCode);
     await state.transport.writeHostMeta(state.roomCode, hostMeta);
     await state.transport.writeSecrets(state.roomCode, secretsByUid);
     await state.transport.updatePublic(state.roomCode, nextPublicPatch);
@@ -652,15 +1061,16 @@ async function handleReturnToLobby() {
   await state.transport.clearActions(state.roomCode);
   await state.transport.updatePublic(state.roomCode, {
     game: {
-      ...state.publicState.game,
       phase: 'lobby',
-      voteResult: null,
-      revealedSummary: null,
+      matchId: state.publicState.matchCount || 0,
+      round: 0,
       eliminatedIds: [],
       revealedRoles: {},
       readyIds: [],
       votedIds: [],
       lastClueLog: [],
+      voteResult: null,
+      revealedSummary: null,
     },
   });
 }
@@ -682,7 +1092,6 @@ async function handleLeaveRoom() {
   try {
     if (code && uid && state.transport) {
       if (pub?.game?.phase === 'lobby') {
-        // 若房主在大廳離開，先移交房主給下一位真人玩家
         if (pub.hostId === uid) {
           const nextHost = getOrderedPlayers(pub).find((p) => p.id !== uid && !p.isBot && p.online);
           if (nextHost) {
@@ -719,13 +1128,14 @@ function leaveRoomLocally() {
 async function shareInviteLink() {
   if (!state.roomCode) return;
   const url = buildInviteUrl(state.roomCode);
-  const text = `🧧 過年來玩《誰是臥底》！點連結直接進房（房號 ${state.roomCode}）：`;
+  const gameMeta = getGameMeta(state.publicState?.gameId);
+  const text = `🧧 過年來玩《${gameMeta.name}》！點連結直接進房（房號 ${state.roomCode}）：`;
   if (navigator.share) {
     try {
-      await navigator.share({ title: '團圓派對・誰是臥底', text, url });
+      await navigator.share({ title: `團圓派對・${gameMeta.name}`, text, url });
       return;
     } catch {
-      // user cancelled or unsupported -> fallback to copy
+      // fallback to clipboard
     }
   }
   try {
@@ -802,7 +1212,7 @@ function renderTopBar() {
   `;
 
   document.getElementById('top-room-chip')?.addEventListener('click', showQrModal);
-  document.getElementById('top-rules-btn')?.addEventListener('click', () => openModal('rules-modal'));
+  document.getElementById('top-rules-btn')?.addEventListener('click', () => openRulesModal());
   document.getElementById('top-sound-btn')?.addEventListener('click', () => {
     soundFX.toggleMute();
     renderTopBar();
@@ -815,11 +1225,13 @@ function renderTopBar() {
 }
 
 function renderHome() {
+  const chosenMeta = getGameMeta(state.selectedGameId);
+
   mainEl.innerHTML = `
     <section class="hero-card">
       <div class="hero-kicker">LUNAR NEW YEAR PARTY</div>
-      <h1>過年手機桌遊・誰是臥底</h1>
-      <p>免下載 App、免共用電腦！房主開房給大家掃 QR Code 或點 LINE 連結，每支手機即時同步秘密看詞與匿名投票。</p>
+      <h1>過年手機桌遊合輯</h1>
+      <p>免下載 App、免共用電腦！房主開房給大家掃 QR Code 或點 LINE 連結，同一個房間暢玩三款經典派對遊戲。</p>
     </section>
 
     ${
@@ -864,11 +1276,37 @@ function renderHome() {
 
     <section class="card">
       <div class="card-title-row">
-        <h2 class="card-title">2. 開房或加入親友房間</h2>
+        <h2 class="card-title">2. 選擇想先玩的遊戲</h2>
+        <span class="badge badge-gold">進房後隨時可換</span>
+      </div>
+      <div class="game-strip" id="home-game-picker">
+        ${GAME_REGISTRY.map(
+          (g) => `
+          <button
+            type="button"
+            class="game-item selectable ${state.selectedGameId === g.id ? 'active' : ''}"
+            data-pick-game="${g.id}"
+          >
+            <div class="game-icon">${g.icon}</div>
+            <div class="game-meta">
+              <div class="game-meta-top">
+                <strong>${escapeHtml(g.name)}</strong>
+                <span class="badge ${state.selectedGameId === g.id ? 'badge-red' : 'badge-muted'}">${g.minPlayers}–${g.maxPlayers} 人</span>
+              </div>
+              <p>${escapeHtml(g.description)}</p>
+            </div>
+          </button>`
+        ).join('')}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title-row">
+        <h2 class="card-title">3. 開房或加入親友房間</h2>
       </div>
 
       <button type="button" class="btn btn-primary btn-full" id="create-room-btn" ${state.busy ? 'disabled' : ''}>
-        ${state.busy ? '連線準備中…' : '🏮 我當房主・建立新房間'}
+        ${state.busy ? '連線準備中…' : `${chosenMeta.icon} 開新房間・玩《${escapeHtml(chosenMeta.name)}》`}
       </button>
 
       <div class="divider-label">或輸入房號加入</div>
@@ -886,28 +1324,6 @@ function renderHome() {
         <button type="button" class="btn btn-gold" id="join-room-btn" ${state.busy ? 'disabled' : ''}>
           加入房間
         </button>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="card-title-row">
-        <h2 class="card-title">派對遊戲合輯</h2>
-        <span class="badge badge-gold">可持續擴充</span>
-      </div>
-      <div class="game-strip">
-        ${GAME_REGISTRY.map(
-          (g) => `
-          <div class="game-item ${g.status === 'ready' ? 'active' : 'soon'}">
-            <div class="game-icon">${g.icon}</div>
-            <div class="game-meta">
-              <div class="game-meta-top">
-                <strong>${escapeHtml(g.name)}</strong>
-                <span class="badge ${g.status === 'ready' ? 'badge-red' : 'badge-muted'}">${escapeHtml(g.subtitle)}</span>
-              </div>
-              <p>${escapeHtml(g.description)}</p>
-            </div>
-          </div>`
-        ).join('')}
       </div>
     </section>
   `;
@@ -934,6 +1350,14 @@ function renderHome() {
     });
   });
 
+  document.getElementById('home-game-picker')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pick-game]');
+    if (!btn) return;
+    state.selectedGameId = btn.dataset.pickGame;
+    soundFX.tap();
+    renderHome();
+  });
+
   document.getElementById('create-room-btn')?.addEventListener('click', handleCreateRoom);
   document.getElementById('join-room-btn')?.addEventListener('click', () => handleJoinRoom());
 }
@@ -951,14 +1375,110 @@ function renderHostOfflineBanner() {
   `;
 }
 
+function renderLobbySettingsFields(pub, host, players) {
+  const gameId = pub.gameId || 'undercover';
+
+  if (gameId === 'incan_gold') {
+    const s = { ...INCAN_DEFAULT_SETTINGS, ...(pub.incanSettings || {}) };
+    return `
+      <div class="settings-grid">
+        <div class="field">
+          <label class="field-label" for="incan-rounds">探險總輪數</label>
+          <select id="incan-rounds" class="select" ${host ? '' : 'disabled'}>
+            <option value="3" ${s.totalExpeditions === 3 ? 'selected' : ''}>3 輪（快節奏）</option>
+            <option value="5" ${s.totalExpeditions === 5 ? 'selected' : ''}>5 輪（經典完整）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="incan-artifacts">傳家古董神器</label>
+          <select id="incan-artifacts" class="select" ${host ? '' : 'disabled'}>
+            <option value="1" ${s.enableArtifacts ? 'selected' : ''}>開啟（獨吞大加分）</option>
+            <option value="0" ${!s.enableArtifacts ? 'selected' : ''}>關閉（純寶石）</option>
+          </select>
+        </div>
+      </div>
+    `;
+  }
+
+  if (gameId === 'just_one') {
+    const s = { ...JUST_ONE_DEFAULT_SETTINGS, ...(pub.justOneSettings || {}) };
+    return `
+      <div class="settings-grid">
+        <div class="field">
+          <label class="field-label" for="jo-pack">主題題庫</label>
+          <select id="jo-pack" class="select" ${host ? '' : 'disabled'}>
+            <option value="cny" ${s.wordPack === 'cny' ? 'selected' : ''}>${JUST_ONE_PACKS.cny.label}</option>
+            <option value="food" ${s.wordPack === 'food' ? 'selected' : ''}>${JUST_ONE_PACKS.food.label}</option>
+            <option value="life" ${s.wordPack === 'life' ? 'selected' : ''}>${JUST_ONE_PACKS.life.label}</option>
+            <option value="all" ${s.wordPack === 'all' ? 'selected' : ''}>🎲 全題庫混搭</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="jo-rounds">本局總題數</label>
+          <select id="jo-rounds" class="select" ${host ? '' : 'disabled'}>
+            <option value="4" ${s.totalRounds === 4 ? 'selected' : ''}>4 題（快速場）</option>
+            <option value="6" ${s.totalRounds === 6 ? 'selected' : ''}>6 題（標準場）</option>
+            <option value="8" ${s.totalRounds === 8 ? 'selected' : ''}>8 題（過年熱鬧場）</option>
+          </select>
+        </div>
+      </div>
+    `;
+  }
+
+  const settings = { ...DEFAULT_SETTINGS, ...(pub.settings || {}) };
+  const recUnd = computeRecommendedUndercovers(Math.max(3, players.length));
+  return `
+    <div class="settings-grid">
+      <div class="field">
+        <label class="field-label" for="set-pack">主題詞庫</label>
+        <select id="set-pack" class="select" ${host ? '' : 'disabled'}>
+          <option value="cny" ${settings.wordPack === 'cny' ? 'selected' : ''}>${WORD_PACKS.cny.label}</option>
+          <option value="food" ${settings.wordPack === 'food' ? 'selected' : ''}>${WORD_PACKS.food.label}</option>
+          <option value="life" ${settings.wordPack === 'life' ? 'selected' : ''}>${WORD_PACKS.life.label}</option>
+          <option value="all" ${settings.wordPack === 'all' ? 'selected' : ''}>🎲 全題庫混搭</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="set-und">臥底人數</label>
+        <select id="set-und" class="select" ${host ? '' : 'disabled'}>
+          <option value="0" ${settings.undercoverCount === 0 ? 'selected' : ''}>自動（建議 ${recUnd} 位）</option>
+          <option value="1" ${settings.undercoverCount === 1 ? 'selected' : ''}>1 位臥底</option>
+          <option value="2" ${settings.undercoverCount === 2 ? 'selected' : ''}>2 位臥底</option>
+          <option value="3" ${settings.undercoverCount === 3 ? 'selected' : ''}>3 位臥底</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="set-white">白板角色（無詞）</label>
+        <select id="set-white" class="select" ${host ? '' : 'disabled'}>
+          <option value="0" ${!settings.hasWhiteCard ? 'selected' : ''}>關閉（經典版）</option>
+          <option value="1" ${settings.hasWhiteCard ? 'selected' : ''}>開啟 1 位白板（4人+）</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="set-timer">每人發言計時</label>
+        <select id="set-timer" class="select" ${host ? '' : 'disabled'}>
+          <option value="0" ${settings.turnSeconds === 0 ? 'selected' : ''}>不限時</option>
+          <option value="30" ${settings.turnSeconds === 30 ? 'selected' : ''}>30 秒</option>
+          <option value="45" ${settings.turnSeconds === 45 ? 'selected' : ''}>45 秒</option>
+          <option value="60" ${settings.turnSeconds === 60 ? 'selected' : ''}>60 秒</option>
+        </select>
+      </div>
+    </div>
+  `;
+}
+
 function renderLobby() {
   const pub = state.publicState;
   const players = getOrderedPlayers(pub);
   const host = isHost();
-  const settings = { ...DEFAULT_SETTINGS, ...(pub.settings || {}) };
+  const gameId = pub.gameId || 'undercover';
+  const gameMeta = getGameMeta(gameId);
   const inviteUrl = buildInviteUrl(state.roomCode);
   const qrSvg = createQrSvg(inviteUrl, { margin: 2 });
-  const recUnd = computeRecommendedUndercovers(Math.max(3, players.length));
+  const needMore = Math.max(0, gameMeta.minPlayers - players.length);
 
   mainEl.innerHTML = `
     ${renderHostOfflineBanner()}
@@ -977,11 +1497,33 @@ function renderLobby() {
 
     <section class="card">
       <div class="card-title-row">
+        <h2 class="card-title">切換遊戲（免重掃 QR Code）</h2>
+        <span class="badge badge-gold">${host ? '房主點擊切換' : `目前：${gameMeta.name}`}</span>
+      </div>
+      <div class="game-tabs" id="lobby-game-tabs">
+        ${GAME_REGISTRY.map(
+          (g) => `
+          <button
+            type="button"
+            class="game-tab-btn ${g.id === gameId ? 'active' : ''}"
+            data-switch-game="${g.id}"
+            ${host ? '' : 'disabled'}
+          >
+            <span class="tab-icon">${g.icon}</span>
+            <span>${escapeHtml(g.name)}</span>
+          </button>`
+        ).join('')}
+      </div>
+      <p class="helper-note" style="margin-top:10px;">${escapeHtml(gameMeta.description)}</p>
+    </section>
+
+    <section class="card">
+      <div class="card-title-row">
         <h2 class="card-title">房間玩家（${players.length} / 12 人）</h2>
         ${
           host && players.length < 10
             ? `<button type="button" class="btn btn-sm btn-secondary" id="add-bot-btn">＋ 試玩機器人</button>`
-            : `<span class="badge badge-jade">3 人以上可開局</span>`
+            : `<span class="badge badge-jade">${gameMeta.minPlayers} 人以上可開局</span>`
         }
       </div>
 
@@ -1019,59 +1561,24 @@ function renderLobby() {
 
     <section class="card">
       <div class="card-title-row">
-        <h2 class="card-title">本局設定</h2>
+        <h2 class="card-title">《${escapeHtml(gameMeta.name)}》設定</h2>
         <span class="badge badge-muted">${host ? '房主可調整' : '由房主設定'}</span>
       </div>
-
-      <div class="settings-grid">
-        <div class="field">
-          <label class="field-label" for="set-pack">主題詞庫</label>
-          <select id="set-pack" class="select" ${host ? '' : 'disabled'}>
-            <option value="cny" ${settings.wordPack === 'cny' ? 'selected' : ''}>${WORD_PACKS.cny.label}</option>
-            <option value="food" ${settings.wordPack === 'food' ? 'selected' : ''}>${WORD_PACKS.food.label}</option>
-            <option value="life" ${settings.wordPack === 'life' ? 'selected' : ''}>${WORD_PACKS.life.label}</option>
-            <option value="all" ${settings.wordPack === 'all' ? 'selected' : ''}>🎲 全題庫混搭</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label class="field-label" for="set-und">臥底人數</label>
-          <select id="set-und" class="select" ${host ? '' : 'disabled'}>
-            <option value="0" ${settings.undercoverCount === 0 ? 'selected' : ''}>自動（建議 ${recUnd} 位）</option>
-            <option value="1" ${settings.undercoverCount === 1 ? 'selected' : ''}>1 位臥底</option>
-            <option value="2" ${settings.undercoverCount === 2 ? 'selected' : ''}>2 位臥底</option>
-            <option value="3" ${settings.undercoverCount === 3 ? 'selected' : ''}>3 位臥底</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label class="field-label" for="set-white">白板角色（無詞）</label>
-          <select id="set-white" class="select" ${host ? '' : 'disabled'}>
-            <option value="0" ${!settings.hasWhiteCard ? 'selected' : ''}>關閉（經典版）</option>
-            <option value="1" ${settings.hasWhiteCard ? 'selected' : ''}>開啟 1 位白板（4人+）</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label class="field-label" for="set-timer">每人發言計時</label>
-          <select id="set-timer" class="select" ${host ? '' : 'disabled'}>
-            <option value="0" ${settings.turnSeconds === 0 ? 'selected' : ''}>不限時</option>
-            <option value="30" ${settings.turnSeconds === 30 ? 'selected' : ''}>30 秒</option>
-            <option value="45" ${settings.turnSeconds === 45 ? 'selected' : ''}>45 秒</option>
-            <option value="60" ${settings.turnSeconds === 60 ? 'selected' : ''}>60 秒</option>
-          </select>
-        </div>
-      </div>
+      ${renderLobbySettingsFields(pub, host, players)}
     </section>
 
     ${
       host
-        ? `<button type="button" class="btn btn-primary btn-full" id="start-game-btn" ${players.length < 3 ? 'disabled' : ''}>
-            ${players.length < 3 ? `還差 ${3 - players.length} 人即可開始（或按上方加試玩機器人）` : '🧨 開始發詞・開局！'}
+        ? `<button type="button" class="btn btn-primary btn-full" id="start-game-btn" ${needMore > 0 ? 'disabled' : ''}>
+            ${
+              needMore > 0
+                ? `還差 ${needMore} 人即可開始（或按上方加試玩機器人）`
+                : `🧨 開始玩《${escapeHtml(gameMeta.name)}》！`
+            }
           </button>`
         : `<div class="card card-gold" style="text-align:center;">
-            <strong>等待房主「${escapeHtml(pub.players?.[pub.hostId]?.name || '')}」開始遊戲…</strong>
-            <p class="helper-note" style="margin-top:4px;">人齊後房主按開始，每支手機會同步收到自己的秘密詞！</p>
+            <strong>等待房主「${escapeHtml(pub.players?.[pub.hostId]?.name || '')}」開始《${escapeHtml(gameMeta.name)}》…</strong>
+            <p class="helper-note" style="margin-top:4px;">人齊後房主按開始，每支手機會立即同步進入遊戲！</p>
           </div>`
     }
   `;
@@ -1094,22 +1601,60 @@ function renderLobby() {
   });
 
   if (host) {
-    const updateSettings = async () => {
-      const next = {
-        ...settings,
-        wordPack: document.getElementById('set-pack')?.value || 'cny',
-        undercoverCount: Number(document.getElementById('set-und')?.value || 0),
-        hasWhiteCard: document.getElementById('set-white')?.value === '1',
-        turnSeconds: Number(document.getElementById('set-timer')?.value || 45),
-      };
-      await state.transport.updatePublic(state.roomCode, { settings: next });
-    };
-    ['set-pack', 'set-und', 'set-white', 'set-timer'].forEach((id) => {
-      document.getElementById(id)?.addEventListener('change', updateSettings);
+    document.getElementById('lobby-game-tabs')?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-switch-game]');
+      if (!btn || btn.dataset.switchGame === gameId) return;
+      soundFX.tap();
+      await state.transport.updatePublic(state.roomCode, { gameId: btn.dataset.switchGame });
     });
+
+    if (gameId === 'incan_gold') {
+      const updateIncan = async () => {
+        await state.transport.updatePublic(state.roomCode, {
+          incanSettings: {
+            totalExpeditions: Number(document.getElementById('incan-rounds')?.value || 5),
+            enableArtifacts: document.getElementById('incan-artifacts')?.value === '1',
+          },
+        });
+      };
+      ['incan-rounds', 'incan-artifacts'].forEach((id) =>
+        document.getElementById(id)?.addEventListener('change', updateIncan)
+      );
+    } else if (gameId === 'just_one') {
+      const updateJo = async () => {
+        await state.transport.updatePublic(state.roomCode, {
+          justOneSettings: {
+            wordPack: document.getElementById('jo-pack')?.value || 'cny',
+            totalRounds: Number(document.getElementById('jo-rounds')?.value || 6),
+          },
+        });
+      };
+      ['jo-pack', 'jo-rounds'].forEach((id) =>
+        document.getElementById(id)?.addEventListener('change', updateJo)
+      );
+    } else {
+      const settings = { ...DEFAULT_SETTINGS, ...(pub.settings || {}) };
+      const updateUndercover = async () => {
+        await state.transport.updatePublic(state.roomCode, {
+          settings: {
+            ...settings,
+            wordPack: document.getElementById('set-pack')?.value || 'cny',
+            undercoverCount: Number(document.getElementById('set-und')?.value || 0),
+            hasWhiteCard: document.getElementById('set-white')?.value === '1',
+            turnSeconds: Number(document.getElementById('set-timer')?.value || 45),
+          },
+        });
+      };
+      ['set-pack', 'set-und', 'set-white', 'set-timer'].forEach((id) =>
+        document.getElementById(id)?.addEventListener('change', updateUndercover)
+      );
+    }
+
     document.getElementById('start-game-btn')?.addEventListener('click', handleStartGame);
   }
 }
+
+/* ---------- 誰是臥底 Phase Renderers ---------- */
 
 function renderRevealPhase() {
   const pub = state.publicState;
@@ -1207,7 +1752,7 @@ function renderRevealPhase() {
 
   document.getElementById('confirm-word-btn')?.addEventListener('click', async () => {
     soundFX.tap();
-    state.wordRevealed = false; // 確認完自動蓋起防偷看
+    state.wordRevealed = false;
     await state.transport.submitAction(state.roomCode, state.userId, {
       readyMatchId: game.matchId,
     });
@@ -1392,9 +1937,7 @@ function renderVotePhase() {
   const haveIVoted = votedSet.has(state.userId);
 
   const isPk = game.tieCandidates && game.tieCandidates.length > 0;
-  const candidates = isPk
-    ? alive.filter((p) => game.tieCandidates.includes(p.id))
-    : alive;
+  const candidates = isPk ? alive.filter((p) => game.tieCandidates.includes(p.id)) : alive;
 
   mainEl.innerHTML = `
     ${renderHostOfflineBanner()}
@@ -1601,48 +2144,81 @@ function renderVoteResultPhase() {
   });
 }
 
+/* ---------- 共用結算與紅包累計積分榜（支援三款遊戲） ---------- */
+
 function renderGameOverPhase() {
   const pub = state.publicState;
-  const summary = pub.game?.revealedSummary;
+  const summary = pub.game?.revealedSummary || {};
+  const gId = summary.gameId || pub.gameId || 'undercover';
   const playersSorted = getOrderedPlayers(pub).sort((a, b) => (b.score || 0) - (a.score || 0));
-  const roles = summary?.rolesByUid || {};
-  const deltas = summary?.scoreDeltas || {};
+  const roles = summary.rolesByUid || {};
+  const deltas = summary.scoreDeltas || {};
+
+  let detailSection = '';
+  if (gId === 'undercover') {
+    detailSection = `
+      <section class="card">
+        <div class="card-title-row">
+          <h3 class="card-title">本局謎底揭曉</h3>
+          <span class="badge badge-gold">第 ${pub.game?.matchId || 1} 局</span>
+        </div>
+        <div class="word-reveal-grid">
+          <div class="word-box civilian">
+            <div class="word-box-label">🧧 平民詞</div>
+            <div class="word-box-value">${escapeHtml(summary.civilianWord || '—')}</div>
+          </div>
+          <div class="word-box undercover">
+            <div class="word-box-label">🕵️ 臥底詞</div>
+            <div class="word-box-value">${escapeHtml(summary.undercoverWord || '—')}</div>
+          </div>
+        </div>
+      </section>
+    `;
+  } else if (gId === 'just_one') {
+    const history = summary.history || [];
+    detailSection = `
+      <section class="card">
+        <div class="card-title-row">
+          <h3 class="card-title">本局題目回顧</h3>
+          <span class="badge badge-jade">答對 ${summary.teamCorrect || 0} / ${summary.totalRounds || history.length} 題</span>
+        </div>
+        <div class="clue-feed" style="max-height:220px;">
+          ${history
+            .map(
+              (h) => `
+            <div class="clue-item">
+              <strong>第 ${h.round} 題「${escapeHtml(h.word)}」</strong>
+              ${h.outcome === 'correct' ? '✅ 答對' : h.outcome === 'skip' ? '⏭️ 跳過' : '❌ 答錯'}
+              （猜題：${escapeHtml(h.guesserName)}${h.collidedCount > 0 ? `・撞掉 ${h.collidedCount} 詞` : ''}）
+            </div>`
+            )
+            .join('')}
+        </div>
+      </section>
+    `;
+  }
 
   mainEl.innerHTML = `
     ${renderHostOfflineBanner()}
 
-    <section class="outcome-banner ${summary?.winner === 'civilians' ? 'civilians' : ''}">
-      <h2>${escapeHtml(summary?.title || '遊戲結束')}</h2>
-      <p>${escapeHtml(summary?.reason || '')}</p>
+    <section class="outcome-banner ${summary.winner === 'civilians' || gId === 'incan_gold' ? 'civilians' : ''}">
+      <h2>${escapeHtml(summary.title || '遊戲結束')}</h2>
+      <p>${escapeHtml(summary.reason || '')}</p>
     </section>
 
-    <section class="card">
-      <div class="card-title-row">
-        <h3 class="card-title">本局謎底揭曉</h3>
-        <span class="badge badge-gold">第 ${pub.game?.matchId || 1} 局</span>
-      </div>
-      <div class="word-reveal-grid">
-        <div class="word-box civilian">
-          <div class="word-box-label">🧧 平民詞</div>
-          <div class="word-box-value">${escapeHtml(summary?.civilianWord || '—')}</div>
-        </div>
-        <div class="word-box undercover">
-          <div class="word-box-label">🕵️ 臥底詞</div>
-          <div class="word-box-value">${escapeHtml(summary?.undercoverWord || '—')}</div>
-        </div>
-      </div>
-    </section>
+    ${detailSection}
 
     <section class="card">
       <div class="card-title-row">
         <h3 class="card-title">🧧 過年紅包累計積分榜</h3>
-        <span class="badge badge-muted">同房持續累計</span>
+        <span class="badge badge-muted">跨遊戲持續累計</span>
       </div>
       <div class="player-list">
         ${playersSorted
           .map((p, idx) => {
             const role = roles[p.id];
             const delta = deltas[p.id] || 0;
+            const gems = summary.bankedGems?.[p.id];
             const rankMedal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
             return `
             <div class="player-row ${p.id === state.userId ? 'me' : ''}">
@@ -1650,9 +2226,13 @@ function renderGameOverPhase() {
               <div class="player-main">
                 <div class="player-name">
                   <span>${rankMedal} ${escapeHtml(p.name)}</span>
-                  <span class="badge ${role === 'undercover' ? 'badge-red' : role === 'white' ? 'badge-gold' : 'badge-jade'}">
-                    ${roleLabel(role)}
-                  </span>
+                  ${
+                    gId === 'undercover' && role
+                      ? `<span class="badge ${role === 'undercover' ? 'badge-red' : role === 'white' ? 'badge-gold' : 'badge-jade'}">${roleLabel(role)}</span>`
+                      : gId === 'incan_gold' && gems !== undefined
+                        ? `<span class="badge badge-gold">💎 ${gems} 寶石</span>`
+                        : ''
+                  }
                 </div>
                 <div class="player-sub">本局紅包 +${delta}</div>
               </div>
@@ -1666,11 +2246,11 @@ function renderGameOverPhase() {
     ${
       isHost()
         ? `<div class="btn-row">
-            <button type="button" class="btn btn-secondary" id="back-lobby-btn">回大廳改設定</button>
+            <button type="button" class="btn btn-secondary" id="back-lobby-btn">回大廳換遊戲</button>
             <button type="button" class="btn btn-primary" id="play-again-btn">🧨 再來一局（免重掃）</button>
           </div>`
         : `<div class="card card-gold" style="text-align:center;">
-            <strong>不用離開房間！等待房主按「再來一局」即可立刻開新局</strong>
+            <strong>不用離開房間！等待房主按「再來一局」或「換遊戲」</strong>
           </div>`
     }
   `;
@@ -1695,13 +2275,117 @@ function render() {
   }
 
   const phase = state.publicState.game?.phase || 'lobby';
-  if (phase === 'lobby') renderLobby();
-  else if (phase === 'reveal') renderRevealPhase();
-  else if (phase === 'describe') renderDescribePhase();
-  else if (phase === 'vote') renderVotePhase();
-  else if (phase === 'vote_result') renderVoteResultPhase();
-  else if (phase === 'gameover') renderGameOverPhase();
-  else renderLobby();
+  if (phase === 'lobby') {
+    renderLobby();
+  } else if (phase === 'reveal') {
+    renderRevealPhase();
+  } else if (phase === 'describe') {
+    renderDescribePhase();
+  } else if (phase === 'vote') {
+    renderVotePhase();
+  } else if (phase === 'vote_result') {
+    renderVoteResultPhase();
+  } else if (phase === 'incan_decide' || phase === 'incan_round_end') {
+    const g = state.publicState.game;
+    const stepKey = `${g.matchId}_${g.expedition}_${g.step}`;
+    renderIncanView({
+      mainEl,
+      state,
+      isHost,
+      escapeHtml,
+      renderHostOfflineBanner,
+      onClaimHost: handleClaimHost,
+      onChoose: async (choice) => {
+        soundFX.vote();
+        await state.transport.submitAction(state.roomCode, state.userId, {
+          incanKey: stepKey,
+          incanChoice: choice,
+        });
+      },
+      onForceResolve: hostResolveIncanStep,
+      onNextExpedition: () => {
+        soundFX.tap();
+        hostNextIncanExpedition();
+      },
+    });
+  } else if (phase === 'jo_clue' || phase === 'jo_review' || phase === 'jo_guess' || phase === 'jo_round_end') {
+    const g = state.publicState.game;
+    const roundKey = `${g.matchId}_${g.round}`;
+    renderJustOneView({
+      mainEl,
+      state,
+      isHost,
+      escapeHtml,
+      renderHostOfflineBanner,
+      showToast,
+      onClaimHost: handleClaimHost,
+      onSubmitClue: async (text) => {
+        soundFX.vote();
+        await state.transport.submitAction(state.roomCode, state.userId, {
+          joClueKey: roundKey,
+          joClueText: text,
+        });
+      },
+      onToggleEliminateClue: async (idx) => {
+        soundFX.tap();
+        if (isHost()) {
+          await hostToggleJustOneClue(idx);
+        } else {
+          await state.transport.submitAction(state.roomCode, state.userId, {
+            joToggleKey: roundKey,
+            joToggleIdx: idx,
+            joToggleTs: Date.now(),
+          });
+        }
+      },
+      onConfirmReview: async () => {
+        soundFX.tap();
+        if (isHost()) {
+          await hostMoveJustOneToGuess();
+        } else {
+          await state.transport.submitAction(state.roomCode, state.userId, {
+            joApproveKey: roundKey,
+          });
+        }
+      },
+      onSubmitGuess: async (guessWord) => {
+        soundFX.vote();
+        await state.transport.submitAction(state.roomCode, state.userId, {
+          joGuessKey: roundKey,
+          joGuessWord: guessWord,
+          joSkip: false,
+        });
+      },
+      onSkipRound: async () => {
+        soundFX.tap();
+        await state.transport.submitAction(state.roomCode, state.userId, {
+          joGuessKey: roundKey,
+          joGuessWord: '',
+          joSkip: true,
+        });
+      },
+      onJudgeGuess: async (result) => {
+        soundFX.vote();
+        if (isHost()) {
+          await hostFinishJustOneRound(result, result === 'correct' ? '（口頭答對）' : '（口頭答錯）');
+        } else {
+          await state.transport.submitAction(state.roomCode, state.userId, {
+            joJudgeKey: roundKey,
+            joJudge: result,
+          });
+        }
+      },
+      onForceRevealClues: hostCollectJustOneClues,
+      onNextRound: () => {
+        soundFX.tap();
+        hostNextJustOneRound();
+      },
+    });
+  } else if (phase === 'gameover') {
+    renderGameOverPhase();
+  } else {
+    renderLobby();
+  }
 }
 
 /* ==========================================================================
@@ -1722,7 +2406,6 @@ document.addEventListener('click', (e) => {
 async function bootstrap() {
   render();
 
-  // 若同一分頁重新整理，嘗試自動重連回原房間（避免切換 LINE 回來迷路）
   try {
     const savedRaw = sessionStorage.getItem(LAST_ROOM_KEY);
     const urlCode = readRoomFromUrl();

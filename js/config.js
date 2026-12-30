@@ -59,6 +59,9 @@ export function clearLocalFirebaseConfig() {
 }
 
 export function getPreferredMode() {
+  if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('demo') === '1') {
+    return 'local';
+  }
   const { config } = getActiveFirebaseConfig();
   return config ? 'firebase' : 'local';
 }
