@@ -1,11 +1,4 @@
-import {
-  getActiveFirebaseConfig,
-  saveLocalFirebaseConfig,
-  clearLocalFirebaseConfig,
-  getPreferredMode,
-  setPreferredMode,
-  parseFirebaseConfigInput,
-} from './config.js';
+import { getActiveFirebaseConfig, getPreferredMode } from './config.js';
 import { createTransport, generateRoomCode } from './transport/interface.js';
 import { GAME_REGISTRY } from './games/registry.js';
 import { WORD_PACKS } from './games/undercover/words.js';
@@ -758,110 +751,6 @@ function showQrModal() {
   openModal('qr-modal');
 }
 
-function showSettingsModal() {
-  const { config, source } = getActiveFirebaseConfig();
-  const isCloud = state.syncMode === 'firebase' && Boolean(config);
-  const body = document.getElementById('settings-modal-body');
-
-  body.innerHTML = `
-    <div class="card card-gold" style="margin-bottom:14px;">
-      <div class="card-title-row" style="margin-bottom:6px;">
-        <strong style="font-size:14px;">目前模式：${isCloud ? '☁️ Firebase Spark 免費雲端同步' : '🧪 本機多視窗試玩模式'}</strong>
-      </div>
-      <p class="helper-note">
-        ${
-          isCloud
-            ? `已連線至專案 <strong>${escapeHtml(config.projectId)}</strong>（來源：${source === 'file' ? 'firebase-config.js' : '瀏覽器本機儲存'}），親友用各自手機 4G/5G 掃碼即可即時互動！`
-            : '目前尚未設定 Firebase，適合單機開多個分頁或加 AI 機器人試玩。貼上免費 Firebase Spark 設定後，即可跨手機即時連線！'
-        }
-      </p>
-    </div>
-
-    <div class="btn-row" style="margin-bottom:14px;">
-      <button type="button" class="btn btn-sm ${!isCloud ? 'btn-primary' : 'btn-secondary'}" id="switch-local-btn">
-        🧪 本機試玩模式
-      </button>
-      <button type="button" class="btn btn-sm ${isCloud ? 'btn-jade' : 'btn-secondary'}" id="switch-cloud-btn" ${config ? '' : 'disabled'}>
-        ☁️ 雲端連線模式
-      </button>
-    </div>
-
-    <div class="divider-label">免費申請 Firebase Spark（免綁信用卡）</div>
-    <ol class="setup-steps">
-      <li>前往 <a href="https://console.firebase.google.com/?utm_source=antigravity" target="_blank" rel="noopener noreferrer">Firebase Console</a> 建立免費專案（預設即免費 Spark 方案）。</li>
-      <li>左側 <strong>Authentication</strong> → 啟用「<strong>匿名（Anonymous）</strong>」登入。</li>
-      <li>左側 <strong>Realtime Database</strong> → 建立資料庫（選新加坡），並在 <strong>Rules</strong> 貼上專案內的 <code>database.rules.json</code>。</li>
-      <li>專案設定新增 Web App，複製 <code>firebaseConfig</code> 貼到下方（或寫入 <code>firebase-config.js</code> 部署到 GitHub Pages）。</li>
-    </ol>
-
-    <div class="field">
-      <label class="field-label" for="fb-config-textarea">貼上 firebaseConfig（支援 JS 物件或 JSON）</label>
-      <textarea id="fb-config-textarea" class="textarea" placeholder='const firebaseConfig = {\n  apiKey: "...",\n  databaseURL: "https://xxx.asia-southeast1.firebasedatabase.app",\n  projectId: "..."\n};'>${config && source === 'localStorage' ? escapeHtml(JSON.stringify(config, null, 2)) : ''}</textarea>
-    </div>
-
-    <div class="btn-row">
-      <button type="button" class="btn btn-primary" id="save-fb-config-btn">儲存並啟用雲端同步</button>
-      ${
-        source === 'localStorage'
-          ? '<button type="button" class="btn btn-secondary" id="clear-fb-config-btn">清除暫存</button>'
-          : ''
-      }
-    </div>
-  `;
-
-  document.getElementById('switch-local-btn')?.addEventListener('click', async () => {
-    setPreferredMode('local');
-    state.syncMode = 'local';
-    if (state.roomCode) leaveRoomLocally();
-    await ensureTransport(true);
-    closeModal('settings-modal');
-    showToast('已切換為「本機多視窗試玩模式」');
-    render();
-  });
-
-  document.getElementById('switch-cloud-btn')?.addEventListener('click', async () => {
-    setPreferredMode('firebase');
-    state.syncMode = 'firebase';
-    if (state.roomCode) leaveRoomLocally();
-    try {
-      await ensureTransport(true);
-      closeModal('settings-modal');
-      showToast('已切換為「Firebase Spark 雲端同步」');
-    } catch (err) {
-      showToast(err?.message || 'Firebase 連線失敗');
-    }
-    render();
-  });
-
-  document.getElementById('save-fb-config-btn')?.addEventListener('click', async () => {
-    const raw = document.getElementById('fb-config-textarea')?.value || '';
-    try {
-      const parsed = parseFirebaseConfigInput(raw);
-      saveLocalFirebaseConfig(parsed);
-      state.syncMode = 'firebase';
-      if (state.roomCode) leaveRoomLocally();
-      await ensureTransport(true);
-      closeModal('settings-modal');
-      showToast('🎉 Firebase Spark 設定成功！現在可以開房讓親友掃碼了');
-      render();
-    } catch (err) {
-      showToast(err?.message || '設定格式有誤');
-    }
-  });
-
-  document.getElementById('clear-fb-config-btn')?.addEventListener('click', async () => {
-    clearLocalFirebaseConfig();
-    state.syncMode = getPreferredMode();
-    if (state.roomCode) leaveRoomLocally();
-    await ensureTransport(true);
-    closeModal('settings-modal');
-    showToast('已清除本機暫存的 Firebase 設定');
-    render();
-  });
-
-  openModal('settings-modal');
-}
-
 function syncCountdownTicker() {
   clearInterval(state.countdownTimer);
   state.countdownTimer = null;
@@ -891,7 +780,6 @@ function syncCountdownTicker() {
    ========================================================================== */
 
 function renderTopBar() {
-  const isCloud = state.syncMode === 'firebase';
   topBarEl.innerHTML = `
     <div class="brand-mini">
       <span class="seal-mark">春</span>
@@ -901,23 +789,19 @@ function renderTopBar() {
       ${
         state.roomCode
           ? `<button type="button" class="room-chip" id="top-room-chip" title="顯示房間 QR Code">房號 <strong>${escapeHtml(state.roomCode)}</strong></button>`
-          : `<button type="button" class="mode-tag ${isCloud ? 'cloud' : ''}" id="top-mode-btn">
-              <span class="mode-dot"></span>${isCloud ? '雲端同步' : '本機試玩'}
-            </button>`
+          : ''
       }
       <button type="button" class="icon-btn" id="top-rules-btn" title="遊戲規則" aria-label="遊戲規則">?</button>
       <button type="button" class="icon-btn" id="top-sound-btn" title="切換音效" aria-label="切換音效">${soundFX.muted ? '🔇' : '🔊'}</button>
       ${
         state.roomCode
           ? `<button type="button" class="icon-btn" id="top-leave-btn" title="離開房間" aria-label="離開房間">🚪</button>`
-          : `<button type="button" class="icon-btn" id="top-settings-btn" title="雲端設定" aria-label="雲端設定">⚙️</button>`
+          : ''
       }
     </div>
   `;
 
   document.getElementById('top-room-chip')?.addEventListener('click', showQrModal);
-  document.getElementById('top-mode-btn')?.addEventListener('click', showSettingsModal);
-  document.getElementById('top-settings-btn')?.addEventListener('click', showSettingsModal);
   document.getElementById('top-rules-btn')?.addEventListener('click', () => openModal('rules-modal'));
   document.getElementById('top-sound-btn')?.addEventListener('click', () => {
     soundFX.toggleMute();
@@ -931,9 +815,6 @@ function renderTopBar() {
 }
 
 function renderHome() {
-  const { config } = getActiveFirebaseConfig();
-  const isCloud = state.syncMode === 'firebase' && Boolean(config);
-
   mainEl.innerHTML = `
     <section class="hero-card">
       <div class="hero-kicker">LUNAR NEW YEAR PARTY</div>
@@ -1029,22 +910,6 @@ function renderHome() {
         ).join('')}
       </div>
     </section>
-
-    <section class="card card-gold">
-      <div class="card-title-row" style="margin-bottom:6px;">
-        <strong style="font-size:14px;">${isCloud ? '☁️ 已啟用免費雲端即時同步' : '🧪 目前為本機試玩模式'}</strong>
-        <button type="button" class="btn btn-sm btn-secondary" id="open-cloud-setup-btn">
-          ${isCloud ? '管理連線' : '設定跨手機連線'}
-        </button>
-      </div>
-      <p class="helper-note">
-        ${
-          isCloud
-            ? '所有親友直接用各自手機掃 QR Code 或點 LINE 連結即可加入同房，切換 App 也不會斷線。'
-            : '開房後可按「＋ 加入試玩機器人」單人完整測試，或設定免費 Firebase Spark 讓全家手機連線！'
-        }
-      </p>
-    </section>
   `;
 
   document.getElementById('nickname-input')?.addEventListener('input', (e) => {
@@ -1071,7 +936,6 @@ function renderHome() {
 
   document.getElementById('create-room-btn')?.addEventListener('click', handleCreateRoom);
   document.getElementById('join-room-btn')?.addEventListener('click', () => handleJoinRoom());
-  document.getElementById('open-cloud-setup-btn')?.addEventListener('click', showSettingsModal);
 }
 
 function renderHostOfflineBanner() {

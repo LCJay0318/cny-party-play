@@ -60,10 +60,7 @@ export function clearLocalFirebaseConfig() {
 
 export function getPreferredMode() {
   const { config } = getActiveFirebaseConfig();
-  const saved = localStorage.getItem(STORAGE_MODE_KEY);
-  if (saved === 'local') return 'local';
-  if (config) return 'firebase';
-  return 'local';
+  return config ? 'firebase' : 'local';
 }
 
 export function setPreferredMode(mode) {
