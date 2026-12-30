@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="過年聚會免下載 App！房主開房分享 QR Code 或 LINE 連結，全家手機即時連線一起玩《誰是臥底》過年派對版。"
+    />
+    <meta name="theme-color" content="#C4272B" />
+    <title>團圓派對｜過年手機桌遊・誰是臥底</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23C4272B'/%3E%3Crect x='5' y='5' width='54' height='54' rx='10' fill='none' stroke='%23F4E2BE' stroke-width='2.5'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' font-weight='900' fill='%23FFF8EB' font-family='serif'%3E%E6%98%A5%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/styles.css" />
+  </head>
+  <body>
+    <div class="app-backdrop" aria-hidden="true"></div>
+    <div class="app-shell">
+      <header id="top-bar" class="top-bar"></header>
+      <main id="app-main" class="app-main" aria-live="polite"></main>
+    </div>
+
+    <!-- 全螢幕 QR Code 彈窗（方便對桌親友直接掃碼） -->
+    <div id="qr-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+      <div class="modal-card qr-modal-card">
+        <div class="modal-header">
+          <h2 id="qr-modal-title">掃描加入房間</h2>
+          <button type="button" class="icon-btn" data-close-modal="qr-modal" aria-label="關閉">✕</button>
+        </div>
+        <div id="qr-modal-body" class="qr-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- 雲端連線設定彈窗（Firebase Spark 免費方案） -->
+    <div
+      id="settings-modal"
+      class="modal-overlay hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-modal-title"
+    >
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="settings-modal-title">連線模式與免費雲端設定</h2>
+          <button type="button" class="icon-btn" data-close-modal="settings-modal" aria-label="關閉">✕</button>
+        </div>
+        <div id="settings-modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- 遊戲規則彈窗 -->
+    <div
+      id="rules-modal"
+      class="modal-overlay hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rules-modal-title"
+    >
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="rules-modal-title">《誰是臥底》1 分鐘規則</h2>
+          <button type="button" class="icon-btn" data-close-modal="rules-modal" aria-label="關閉">✕</button>
+        </div>
+        <div class="modal-body rules-body">
+          <ol class="rules-list">
+            <li><strong>秘密拿詞</strong>：大多數人拿到相同的「平民詞」，少數臥底拿到意思相近但不同的「臥底詞」（若開啟白板，白板玩家沒有詞）。</li>
+            <li><strong>輪流形容</strong>：依手機上的順序，每人用一句話形容自己的詞，<strong>不能直接講出詞裡的字</strong>，也不能太明顯讓臥底猜到。</li>
+            <li><strong>匿名投票</strong>：所有人講完後，在各自手機秘密投票選出最像臥底的人；最高票者出局並揭曉身分（平票則進入 PK 再投一次）。</li>
+            <li><strong>勝負條件</strong>：所有臥底出局則<strong>平民勝利</strong>；若臥底存活到人數大於等於平民（或最後僅剩 2 人），則<strong>臥底逆轉勝</strong>！</li>
+          </ol>
+          <button type="button" class="btn btn-primary btn-full" data-close-modal="rules-modal">了解，開玩！</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast-container" class="toast-container" aria-live="assertive"></div>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
