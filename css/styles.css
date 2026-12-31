@@ -2791,6 +2791,120 @@ body {
   box-shadow: 0 0 0 1.5px rgba(91, 91, 214, 0.25);
 }
 
+/* ==========================================================================
+   歷輪投票紀錄 (Per-Round Vote History Card)
+   ========================================================================== */
+
+.vote-history-card {
+  padding: 11px 13px;
+}
+
+.vh-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.vh-summary::-webkit-details-marker {
+  display: none;
+}
+
+.vh-summary::after {
+  content: '▾';
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-left: 4px;
+  transition: transform 0.16s ease;
+}
+
+.vote-history-card:not([open]) .vh-summary::after {
+  transform: rotate(-90deg);
+}
+
+.vh-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 9px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.vh-round {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-paper);
+  border: 1px solid var(--border);
+}
+
+.vh-round-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 5px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.vh-round-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.vh-round-outcome {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.vh-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vh-line {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.4;
+  flex-wrap: wrap;
+}
+
+.vh-target {
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.vh-target small {
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.vh-arrow {
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.vh-voters {
+  color: var(--ink-secondary);
+  font-weight: 600;
+}
+
+.vh-line.skip,
+.vh-line.muted {
+  color: var(--ink-muted);
+  font-size: 11.5px;
+}
+
 /* Toast */
 .toast-container {
   position: fixed;

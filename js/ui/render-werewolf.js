@@ -1,5 +1,6 @@
 import { WW_ROLE_INFO, wwRoleLabel } from '../games/werewolf/engine.js';
 import { getRoleCardArt } from './role-art.js';
+import { renderVoteHistoryCard } from './vote-history.js';
 
 /**
  * 渲染《迷你狼人殺》自動上帝畫面
@@ -443,6 +444,8 @@ export function renderWerewolfView({
         </div>
       </section>
 
+      ${renderVoteHistoryCard(game.voteHistory, escapeHtml, { title: '🗳️ 歷輪放逐投票紀錄' })}
+
       ${
         isHost()
           ? game.winInfo
@@ -511,6 +514,8 @@ export function renderWerewolfView({
                 </button>
               </section>`
       }
+
+      ${renderVoteHistoryCard(game.voteHistory, escapeHtml, { title: '🗳️ 歷輪放逐投票紀錄', defaultOpen: false })}
 
       <section class="card">
         <div class="card-title-row">

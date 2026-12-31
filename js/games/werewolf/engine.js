@@ -1,4 +1,5 @@
 import { getOrderedPlayers, shuffle } from '../undercover/engine.js';
+import { buildVoteHistoryEntry } from '../../ui/vote-history.js';
 
 export const WEREWOLF_DEFAULT_SETTINGS = {
   enableWitch: true,
@@ -363,11 +364,31 @@ export function tallyWerewolfVotes(publicState, actionsMap, hostMeta) {
   const winInfo = checkWerewolfWin(hostMeta.rolesByUid, nextDeadIds);
   const exiledIsHunter = Boolean(exiledId && !winInfo && hostMeta.rolesByUid?.[exiledId] === 'hunter');
 
+  const exiledPlayer = exiledId ? publicState.players?.[exiledId] : null;
+  const outcomeLabel = exiledPlayer
+    ? `${exiledPlayer.avatar || ''}${exiledPlayer.name} 出局`
+    : isTie
+      ? '⚖️ 平票無人出局'
+      : '🕊️ 無人出局';
+
+  const prevHistory = Array.isArray(game.voteHistory) ? game.voteHistory : [];
+  const nextHistory = [
+    ...prevHistory,
+    buildVoteHistoryEntry({
+      label: `第 ${game.round} 天放逐投票`,
+      outcome: outcomeLabel,
+      tally,
+      skipVoters,
+      playersMap: publicState.players || {},
+    }),
+  ];
+
   return {
     game: {
       ...game,
       phase: 'ww_vote_result',
       deadIds: nextDeadIds,
+      voteHistory: nextHistory,
       voteResult: {
         tally,
         skipVoters,
@@ -442,6 +463,7 @@ export function buildWerewolfGameOver(publicState, hostMeta, eventPrefix = '') {
   });
 
   const combinedReason = eventPrefix ? `${eventPrefix} · ${winInfo.reason}` : winInfo.reason;
+  const voteHistory = Array.isArray(game.voteHistory) ? game.voteHistory : [];
 
   return {
     players,
@@ -454,6 +476,7 @@ export function buildWerewolfGameOver(publicState, hostMeta, eventPrefix = '') {
         title: winInfo.title,
         reason: combinedReason,
         rolesByUid,
+        voteHistory,
         scoreDeltas,
       },
     },

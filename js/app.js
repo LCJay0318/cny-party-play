@@ -50,6 +50,7 @@ import {
   renderExtraGameOverBadge,
 } from './games/extra-controller.js';
 import { getGameOverRoleBackdrop } from './ui/role-art.js';
+import { buildVoteHistoryEntry, renderVoteHistoryCard } from './ui/vote-history.js';
 import { createQrSvg } from './utils/qrcode.js';
 import { soundFX } from './utils/sound.js';
 import { launchConfetti } from './utils/confetti.js';
@@ -751,12 +752,34 @@ async function hostFinalizeVotes() {
       revealedRoles[result.eliminatedId] = result.eliminatedRole;
     }
 
+    const elimP = result.eliminatedId ? pub.players?.[result.eliminatedId] : null;
+    const outcomeText = elimP
+      ? `${elimP.avatar || ''}${elimP.name} 出局（${roleLabel(result.eliminatedRole)}）`
+      : result.isTie && !result.isFinalTie
+        ? '⚡ 平票進 PK'
+        : '🕊️ 無人出局';
+    const roundLabel =
+      (pub.game.tieRound || 0) > 0
+        ? `第 ${pub.game.round || 1} 輪 PK 投票`
+        : `第 ${pub.game.round || 1} 輪投票`;
+    const prevHistory = Array.isArray(pub.game.voteHistory) ? pub.game.voteHistory : [];
+    const nextHistory = [
+      ...prevHistory,
+      buildVoteHistoryEntry({
+        label: roundLabel,
+        outcome: outcomeText,
+        tally: result.tally || {},
+        playersMap: pub.players || {},
+      }),
+    ];
+
     await state.transport.updatePublic(state.roomCode, {
       game: {
         ...pub.game,
         phase: 'vote_result',
         eliminatedIds: nextEliminatedIds,
         revealedRoles,
+        voteHistory: nextHistory,
         voteResult: result,
       },
     });
@@ -1960,6 +1983,8 @@ function renderDescribePhase() {
       }
     </section>
 
+    ${renderVoteHistoryCard(game.voteHistory, escapeHtml, { title: '🗳️ 歷輪投票紀錄' })}
+
     ${
       isHost()
         ? `<div class="btn-row">
@@ -2068,6 +2093,8 @@ function renderVotePhase() {
               </div>
             </section>`
     }
+
+    ${renderVoteHistoryCard(game.voteHistory, escapeHtml, { title: '🗳️ 歷輪投票紀錄', defaultOpen: false })}
 
     <section class="card">
       <div class="card-title-row">
@@ -2244,6 +2271,7 @@ function renderGameOverPhase() {
           </div>
         </div>
       </section>
+      ${renderVoteHistoryCard(pub.game?.voteHistory, escapeHtml, { title: '🗳️ 本局歷輪投票回顧' })}
     `;
   } else if (gId === 'just_one') {
     const history = summary.history || [];

@@ -55,6 +55,7 @@ import { renderWavelengthView } from '../ui/render-wavelength.js';
 import { renderDrawGuessView } from '../ui/render-drawguess.js';
 import { renderWerewolfView } from '../ui/render-werewolf.js';
 import { renderCodenamesView, renderCodenamesHistoryItems } from '../ui/render-codenames.js';
+import { renderVoteHistoryCard } from '../ui/vote-history.js';
 
 export const EXTRA_GAME_IDS = new Set([
   'bluff_master',
@@ -1738,6 +1739,15 @@ export function renderExtraGameOverDetail(gId, summary, game, escapeHtml) {
           : ''
       }
     `;
+  }
+
+  if (gId === 'werewolf') {
+    const vh = Array.isArray(summary.voteHistory)
+      ? summary.voteHistory
+      : Array.isArray(game?.voteHistory)
+        ? game.voteHistory
+        : [];
+    return renderVoteHistoryCard(vh, escapeHtml, { title: '🗳️ 本局歷輪投票回顧', defaultOpen: true });
   }
 
   return '';
