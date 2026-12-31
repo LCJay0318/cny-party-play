@@ -21,7 +21,7 @@ const BOT_LINES = [
   '剛剛前面那位講得有點怪怪的喔…',
 ];
 
-function shuffle(arr) {
+export function shuffle(arr) {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));

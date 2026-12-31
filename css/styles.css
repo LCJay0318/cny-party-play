@@ -491,19 +491,19 @@ body {
   background: var(--border);
 }
 
-/* Home Game Picker */
+/* Home Game Picker (2-Column Compact Grid for 8 Games) */
 .game-strip {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
 }
 
 .game-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 11px;
-  border-radius: 12px;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: 11px;
   border: 1px solid var(--border);
   background: var(--bg-paper);
   width: 100%;
@@ -512,6 +512,7 @@ body {
   color: var(--ink);
   cursor: pointer;
   transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+  min-width: 0;
 }
 
 .game-item:hover {
@@ -519,7 +520,7 @@ body {
 }
 
 .game-item:active {
-  transform: scale(0.985);
+  transform: scale(0.98);
 }
 
 .game-item.active {
@@ -529,14 +530,14 @@ body {
 }
 
 .game-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   background: var(--bg-subtle);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 19px;
+  font-size: 17px;
   flex-shrink: 0;
 }
 
@@ -551,23 +552,38 @@ body {
 
 .game-meta-top {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 
 .game-meta strong {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .game-meta p {
   margin: 1px 0 0;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--ink-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.selected-game-desc {
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  font-size: 12px;
+  color: var(--ink-secondary);
+  line-height: 1.4;
 }
 
 /* Badges */
@@ -671,11 +687,11 @@ body {
   color: var(--ink-muted);
 }
 
-/* Game Switcher Tabs */
+/* Game Switcher Tabs (4x2 Grid for 8 Games) */
 .game-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
   background: var(--bg-subtle);
   padding: 4px;
   border-radius: 12px;
@@ -683,24 +699,26 @@ body {
 
 .game-tab-btn {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  height: 36px;
-  padding: 0 6px;
+  gap: 2px;
+  min-height: 46px;
+  padding: 5px 2px;
   border-radius: 9px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--ink-secondary);
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: 11px;
   font-weight: 700;
+  line-height: 1.15;
   cursor: pointer;
   transition: all 0.16s var(--ease-spring);
 }
 
 .game-tab-btn .tab-icon {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1;
 }
 
@@ -1812,8 +1830,8 @@ body {
 
 .rules-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
   background: var(--bg-subtle);
   padding: 4px;
   border-radius: 11px;
@@ -1838,6 +1856,634 @@ body {
   font-size: 12px;
   color: var(--ink-muted);
   margin: 0;
+}
+
+/* ==========================================================================
+   唬爛王 (Bluff Master)
+   ========================================================================== */
+
+.bluff-prompt-card {
+  padding: 16px 15px;
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+.bluff-prompt-card.compact {
+  padding: 12px 14px;
+}
+
+.bluff-kicker {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #fca5a5;
+  margin-bottom: 5px;
+}
+
+.bluff-prompt-text {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.bluff-prompt-card.compact .bluff-prompt-text {
+  font-size: 14px;
+}
+
+.bluff-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.bluff-option-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-card);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.12s var(--ease-spring), background 0.14s ease;
+}
+
+.bluff-option-btn:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--bg-paper);
+}
+
+.bluff-option-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.bluff-option-btn.is-mine {
+  opacity: 0.55;
+  background: var(--bg-subtle);
+  cursor: not-allowed;
+}
+
+.bluff-opt-idx {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.bluff-opt-text {
+  flex: 1;
+}
+
+.bluff-reveal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.bluff-reveal-row {
+  padding: 10px 11px;
+  border-radius: 11px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+
+.bluff-reveal-row.is-real {
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+}
+
+.bluff-reveal-row.fooled {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.bluff-reveal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bluff-reveal-top strong {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.bluff-reveal-voters {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+
+/* ==========================================================================
+   心靈感應 (Wavelength)
+   ========================================================================== */
+
+.wl-dial-card {
+  padding: 14px 12px 12px;
+}
+
+.wl-dial-svg {
+  width: 100%;
+  max-width: 310px;
+  display: block;
+  margin: 0 auto;
+}
+
+.wl-ends {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.wl-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  font-size: 12.5px;
+  color: var(--ink);
+  max-width: 48%;
+}
+
+.wl-end span {
+  font-size: 10px;
+  color: var(--ink-muted);
+}
+
+.wl-target-badge {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-hover);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.wl-clue-hero {
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: #ffffff;
+  text-align: center;
+}
+
+.wl-clue-from {
+  display: block;
+  font-size: 11.5px;
+  opacity: 0.78;
+}
+
+.wl-clue-word {
+  font-size: 24px;
+  font-weight: 900;
+  margin-top: 2px;
+}
+
+.wl-slider-wrap {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.wl-slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+
+.wl-slider-head strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.wl-range {
+  width: 100%;
+  accent-color: var(--accent);
+  height: 30px;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   你畫我猜 (Draw & Guess)
+   ========================================================================== */
+
+.dg-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.dg-pick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 14px 6px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: transform 0.14s var(--ease-spring), border-color 0.14s ease, background 0.14s ease;
+}
+
+.dg-pick-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dg-pick-btn:active {
+  transform: scale(0.95);
+}
+
+.dg-pick-btn strong {
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.dg-pick-btn span {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.dg-canvas-card {
+  padding: 10px;
+}
+
+.dg-canvas {
+  width: 100%;
+  aspect-ratio: 320 / 220;
+  display: block;
+  background: #ffffff;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 12px;
+  touch-action: none;
+  user-select: none;
+}
+
+.dg-canvas.can-draw {
+  cursor: crosshair;
+  border-color: var(--ink);
+}
+
+.dg-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.dg-palette {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dg-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  transition: transform 0.12s ease;
+}
+
+.dg-swatch.active {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--ink);
+}
+
+.dg-tools-right {
+  display: flex;
+  gap: 5px;
+}
+
+.dg-tools-right .btn-sm {
+  min-height: 28px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+
+.dg-correct-item {
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   迷你狼人殺 (Mini Werewolf)
+   ========================================================================== */
+
+.ww-night-banner {
+  padding: 18px 16px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(155deg, #18181b 0%, #27272a 100%);
+  color: #ffffff;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.ww-night-moon {
+  font-size: 32px;
+  line-height: 1;
+  margin-bottom: 5px;
+}
+
+.ww-night-banner h2 {
+  margin: 0 0 4px;
+  font-size: 19px;
+  font-weight: 900;
+}
+
+.ww-night-banner p {
+  margin: 0;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* ==========================================================================
+   機密代碼 (Codenames)
+   ========================================================================== */
+
+.cn-teams-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.cn-team-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cn-team-card.red {
+  border-color: var(--accent-border);
+  background: #fffafa;
+}
+
+.cn-team-card.blue {
+  border-color: #bfdbfe;
+  background: #f8fbff;
+}
+
+.cn-member-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+}
+
+.cn-member-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cn-member-row.me {
+  border-color: var(--ink);
+}
+
+.cn-scorebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.cn-score-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--bg-subtle);
+}
+
+.cn-score-side strong {
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.cn-score-side.red.active {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.cn-score-side.blue.active {
+  background: #eff6ff;
+  color: #1d4ed8;
+  box-shadow: inset 0 0 0 1.5px #2563eb;
+}
+
+.cn-clue-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  color: #ffffff;
+}
+
+.cn-clue-banner.red {
+  background: var(--accent);
+}
+
+.cn-clue-banner.blue {
+  background: #2563eb;
+}
+
+.cn-clue-main {
+  font-size: 14px;
+}
+
+.cn-clue-main strong {
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.cn-event-strip {
+  padding: 7px 11px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  text-align: center;
+}
+
+.cn-board {
+  display: grid;
+  gap: 5px;
+}
+
+.cn-board.cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.cn-board.cols-5 {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.cn-tile {
+  position: relative;
+  min-height: 50px;
+  padding: 6px 3px;
+  border-radius: 9px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.15;
+  cursor: default;
+  transition: transform 0.12s var(--ease-spring), border-color 0.14s ease, background 0.14s ease;
+}
+
+.cn-board.cols-5 .cn-tile {
+  min-height: 46px;
+  font-size: 11.5px;
+}
+
+.cn-tile.clickable {
+  cursor: pointer;
+  background: #ffffff;
+}
+
+.cn-tile.clickable:hover {
+  border-color: var(--ink);
+  transform: translateY(-1px);
+}
+
+.cn-tile.clickable:active {
+  transform: scale(0.95);
+}
+
+/* Spymaster secret color outlines before reveal */
+.cn-tile.spy-red {
+  background: #fff5f5;
+  border-color: #f87171;
+  color: #991b1b;
+}
+
+.cn-tile.spy-blue {
+  background: #eff6ff;
+  border-color: #60a5fa;
+  color: #1e40af;
+}
+
+.cn-tile.spy-neutral {
+  background: #f4f4f5;
+  border-color: #d4d4d8;
+  color: #52525b;
+}
+
+.cn-tile.spy-assassin {
+  background: #27272a;
+  border-color: #18181b;
+  color: #ffffff;
+}
+
+.cn-spy-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.cn-spy-dot.dot-red { background: #dc2626; }
+.cn-spy-dot.dot-blue { background: #2563eb; }
+.cn-spy-dot.dot-neutral { background: #a1a1aa; }
+.cn-spy-dot.dot-assassin { background: #facc15; }
+
+/* Revealed tiles */
+.cn-tile.revealed {
+  color: #ffffff;
+  border-color: transparent;
+  animation: card-pop 0.3s var(--ease-spring);
+}
+
+.cn-tile.revealed.color-red {
+  background: #dc2626;
+}
+
+.cn-tile.revealed.color-blue {
+  background: #2563eb;
+}
+
+.cn-tile.revealed.color-neutral {
+  background: #d4d4d8;
+  color: #52525b;
+}
+
+.cn-tile.revealed.color-assassin {
+  background: #18181b;
+  color: #fca5a5;
+}
+
+.cn-tile-mark {
+  font-size: 10px;
+  margin-top: 2px;
+  line-height: 1;
 }
 
 /* Toast */
@@ -1882,7 +2528,8 @@ body {
 @media (max-width: 360px) {
   .player-grid-compact,
   .vote-grid,
-  .clue-tile-grid {
+  .clue-tile-grid,
+  .cn-teams-grid {
     grid-template-columns: 1fr;
   }
 }

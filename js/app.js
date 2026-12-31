@@ -38,6 +38,17 @@ import {
 } from './games/just_one/engine.js';
 import { renderIncanView } from './ui/render-incan.js';
 import { renderJustOneView } from './ui/render-justone.js';
+import {
+  attachExtraDefaultSettings,
+  startExtraGameMatch,
+  renderExtraLobbySettings,
+  bindExtraLobbySettings,
+  runExtraHostCoordination,
+  hostFinishDrawRound,
+  renderExtraGamePhase,
+  renderExtraGameOverDetail,
+  renderExtraGameOverBadge,
+} from './games/extra-controller.js';
 import { createQrSvg } from './utils/qrcode.js';
 import { soundFX } from './utils/sound.js';
 import { launchConfetti } from './utils/confetti.js';
@@ -62,10 +73,16 @@ const state = {
   wordRevealed: false,
   miniPeekOpen: false,
   selectedVoteTarget: null,
+  wlSliderVal: 50,
+  dgLocal: null,
   busy: false,
   errorMsg: '',
   lastPhaseKey: '',
   handledJoToggleTs: 0,
+  handledDgStrokeTs: 0,
+  handledDgGuessTs: {},
+  handledCnSetupTs: 0,
+  handledCnGuessTs: 0,
   unsubs: [],
   botTimer: null,
   countdownTimer: null,
@@ -152,7 +169,7 @@ function renderRulesModalContent(gameId) {
         (g) => `
         <button type="button" class="game-tab-btn ${g.id === meta.id ? 'active' : ''}" data-rule-game="${g.id}">
           <span class="tab-icon">${g.icon}</span>
-          <span>${escapeHtml(g.name)}</span>
+          <span>${escapeHtml(g.shortName || g.name)}</span>
         </button>`
       ).join('')}
     </div>
@@ -222,22 +239,41 @@ async function subscribeToRoom(roomCode) {
 
       const g = pub.game || {};
       const nextPhase = g.phase;
-      const phaseKey = `${pub.gameId}_${g.matchId}_${nextPhase}_${g.round || 0}_${g.tieRound || 0}_${g.expedition || 0}_${g.step || 0}`;
+      const phaseKey = `${pub.gameId}_${g.matchId}_${nextPhase}_${g.round || 0}_${g.tieRound || 0}_${g.expedition || 0}_${g.step || 0}_${g.activeTeam || ''}`;
       if (phaseKey !== state.lastPhaseKey) {
         state.lastPhaseKey = phaseKey;
         state.pendingPhaseEnter = true;
         clearTimeout(state.botTimer);
         state.botTimer = null;
         state.miniPeekOpen = false;
-        if (nextPhase === 'reveal' && prevMatch !== g.matchId) {
+        if ((nextPhase === 'reveal' || nextPhase === 'ww_role') && prevMatch !== g.matchId) {
           state.wordRevealed = false;
           soundFX.flip();
-        } else if (nextPhase === 'vote' || nextPhase === 'jo_clue') {
+        } else if (nextPhase === 'wl_guess') {
+          state.wlSliderVal = 50;
+          soundFX.flip();
+        } else if (nextPhase === 'vote' || nextPhase === 'jo_clue' || nextPhase === 'bm_vote' || nextPhase === 'ww_vote') {
           state.selectedVoteTarget = null;
           soundFX.tap();
-        } else if (nextPhase === 'incan_decide' || nextPhase === 'jo_review' || nextPhase === 'jo_guess') {
+        } else if (
+          nextPhase === 'incan_decide' ||
+          nextPhase === 'jo_review' ||
+          nextPhase === 'jo_guess' ||
+          nextPhase === 'dg_draw' ||
+          nextPhase === 'cn_clue' ||
+          nextPhase === 'cn_guess'
+        ) {
           soundFX.flip();
-        } else if (nextPhase === 'vote_result' || nextPhase === 'incan_round_end' || nextPhase === 'jo_round_end') {
+        } else if (
+          nextPhase === 'vote_result' ||
+          nextPhase === 'incan_round_end' ||
+          nextPhase === 'jo_round_end' ||
+          nextPhase === 'bm_reveal' ||
+          nextPhase === 'wl_reveal' ||
+          nextPhase === 'dg_reveal' ||
+          nextPhase === 'ww_day' ||
+          nextPhase === 'ww_vote_result'
+        ) {
           soundFX.reveal();
           if (nextPhase === 'jo_round_end' && g.roundOutcome === 'correct') {
             launchConfetti({ count: 44, duration: 2000 });
@@ -305,7 +341,7 @@ async function getOrLoadHostMeta() {
 }
 
 /**
- * 房主自動化狀態協調器（支援《誰是臥底》、《印加寶藏》、《語破天機》三款遊戲）
+ * 房主自動化狀態協調器（支援全部八款派對遊戲）
  */
 let hostCheckTimer = null;
 function scheduleHostChecks() {
@@ -329,6 +365,11 @@ async function runHostCoordination() {
   const pub = state.publicState;
   const game = pub.game;
   const actions = state.actions || {};
+
+  // 先交給 5 款新遊戲的協調器處理
+  if (await runExtraHostCoordination({ state, isHost, getOrLoadHostMeta })) {
+    return;
+  }
 
   // ==================== 遊戲 1：《誰是臥底》 ====================
   if (game.phase === 'reveal') {
@@ -959,6 +1000,7 @@ async function handleCreateRoom() {
     });
     initial.incanSettings = { ...INCAN_DEFAULT_SETTINGS };
     initial.justOneSettings = { ...JUST_ONE_DEFAULT_SETTINGS };
+    attachExtraDefaultSettings(initial);
 
     await state.transport.createRoom(code, initial);
     soundFX.join();
@@ -1034,6 +1076,10 @@ async function handleStartGame() {
   const gameId = state.publicState.gameId || 'undercover';
   try {
     await state.transport.clearActions(state.roomCode);
+
+    if (await startExtraGameMatch({ gameId, state })) {
+      return;
+    }
 
     if (gameId === 'incan_gold') {
       const { nextPublicPatch, hostMeta } = buildNewIncanMatch(state.publicState);
@@ -1172,8 +1218,32 @@ function syncCountdownTicker() {
   state.countdownTimer = null;
 
   const game = state.publicState?.game;
+  if (!game) return;
+
+  // 你畫我猜限時倒數
+  if (game.phase === 'dg_draw') {
+    const limit = game.roundSeconds || 60;
+    const updateDg = () => {
+      const pill = document.getElementById('dg-timer-pill');
+      const elapsed = Math.floor((Date.now() - (game.drawStartedAt || Date.now())) / 1000);
+      const left = Math.max(0, limit - elapsed);
+      if (pill) {
+        pill.textContent = `${left}s`;
+        pill.style.color = left <= 10 ? 'var(--accent)' : '';
+      }
+      if (left <= 0 && isHost()) {
+        clearInterval(state.countdownTimer);
+        state.countdownTimer = null;
+        void hostFinishDrawRound({ state, isHost, getOrLoadHostMeta });
+      }
+    };
+    updateDg();
+    state.countdownTimer = setInterval(updateDg, 400);
+    return;
+  }
+
   const limit = state.publicState?.settings?.turnSeconds || 0;
-  if (!game || game.phase !== 'describe' || limit <= 0) return;
+  if (game.phase !== 'describe' || limit <= 0) return;
 
   const updateBar = () => {
     const fill = document.getElementById('speaker-timer-fill');
@@ -1236,7 +1306,7 @@ function renderHome() {
   mainEl.innerHTML = `
     <section class="home-hero">
       <h1>團圓派對・手機桌遊</h1>
-      <p>免下載、免電視，掃 QR Code 即刻開局。</p>
+      <p>8 款聚會桌遊・免下載免電視，掃 QR Code 即刻開局。</p>
     </section>
 
     ${
@@ -1277,7 +1347,7 @@ function renderHome() {
 
     <section class="card">
       <div class="card-title-row">
-        <h2 class="card-title">選擇遊戲</h2>
+        <h2 class="card-title">選擇遊戲（共 ${GAME_REGISTRY.length} 款）</h2>
         <span class="badge badge-muted">房內可隨時切換</span>
       </div>
       <div class="game-strip" id="home-game-picker">
@@ -1291,14 +1361,16 @@ function renderHome() {
             <div class="game-icon">${g.icon}</div>
             <div class="game-meta">
               <div class="game-meta-top">
-                <strong>${escapeHtml(g.name)}</strong>
+                <strong>${escapeHtml(g.shortName || g.name)}</strong>
                 <span class="badge ${state.selectedGameId === g.id ? 'badge-red' : 'badge-muted'}">${g.minPlayers}–${g.maxPlayers} 人</span>
               </div>
-              <p>${escapeHtml(g.description)}</p>
             </div>
           </button>`
         ).join('')}
       </div>
+      <p class="selected-game-desc">
+        <strong>${chosenMeta.icon} ${escapeHtml(chosenMeta.name)}：</strong>${escapeHtml(chosenMeta.description)}
+      </p>
     </section>
 
     <section class="card">
@@ -1374,6 +1446,9 @@ function renderHostOfflineBanner() {
 
 function renderLobbySettingsFields(pub, host, players) {
   const gameId = pub.gameId || 'undercover';
+
+  const extraHtml = renderExtraLobbySettings(gameId, pub, host);
+  if (extraHtml !== null) return extraHtml;
 
   if (gameId === 'incan_gold') {
     const s = { ...INCAN_DEFAULT_SETTINGS, ...(pub.incanSettings || {}) };
@@ -1503,7 +1578,7 @@ function renderLobby() {
             ${host ? '' : 'disabled'}
           >
             <span class="tab-icon">${g.icon}</span>
-            <span>${escapeHtml(g.name)}</span>
+            <span>${escapeHtml(g.shortName || g.name)}</span>
           </button>`
         ).join('')}
       </div>
@@ -1595,7 +1670,9 @@ function renderLobby() {
       await state.transport.updatePublic(state.roomCode, { gameId: btn.dataset.switchGame });
     });
 
-    if (gameId === 'incan_gold') {
+    if (bindExtraLobbySettings(gameId, state)) {
+      // handled by extra-controller
+    } else if (gameId === 'incan_gold') {
       const updateIncan = async () => {
         await state.transport.updatePublic(state.roomCode, {
           incanSettings: {
@@ -2137,7 +2214,7 @@ function renderVoteResultPhase() {
   });
 }
 
-/* ---------- 共用結算與紅包累計積分榜（支援三款遊戲） ---------- */
+/* ---------- 共用結算與紅包累計積分榜（支援全部八款遊戲） ---------- */
 
 function renderGameOverPhase() {
   const pub = state.publicState;
@@ -2189,6 +2266,8 @@ function renderGameOverPhase() {
         </div>
       </section>
     `;
+  } else {
+    detailSection = renderExtraGameOverDetail(gId, summary, pub.game, escapeHtml);
   }
 
   mainEl.innerHTML = `
@@ -2213,6 +2292,7 @@ function renderGameOverPhase() {
             const delta = deltas[p.id] || 0;
             const gems = summary.bankedGems?.[p.id];
             const rankMedal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
+            const extraBadge = renderExtraGameOverBadge(gId, summary, p.id);
             return `
             <div class="player-row ${p.id === state.userId ? 'me' : ''}">
               <div class="player-avatar">${escapeHtml(p.avatar)}</div>
@@ -2224,7 +2304,7 @@ function renderGameOverPhase() {
                       ? `<span class="badge ${role === 'undercover' ? 'badge-red' : role === 'white' ? 'badge-gold' : 'badge-jade'}">${roleLabel(role)}</span>`
                       : gId === 'incan_gold' && gems !== undefined
                         ? `<span class="badge badge-gold">💎 ${gems} 寶石</span>`
-                        : ''
+                        : extraBadge
                   }
                 </div>
                 <div class="player-sub">本局紅包 +${delta}</div>
@@ -2381,6 +2461,22 @@ function render() {
         hostNextJustOneRound();
       },
     });
+  } else if (
+    renderExtraGamePhase({
+      phase,
+      mainEl,
+      state,
+      isHost,
+      escapeHtml,
+      renderHostOfflineBanner,
+      showToast,
+      soundFX,
+      handleClaimHost,
+      getOrLoadHostMeta,
+      rerender: render,
+    })
+  ) {
+    // rendered by extra-controller
   } else if (phase === 'gameover') {
     renderGameOverPhase();
   } else {
