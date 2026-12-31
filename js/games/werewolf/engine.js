@@ -338,7 +338,7 @@ export function tallyWerewolfVotes(publicState, actionsMap, hostMeta) {
     if (act?.wwVoteKey !== voteKey || !act.wwVoteTarget) return;
     if (act.wwVoteTarget === 'skip') {
       skipVoters.push(p.id);
-    } else if (!deadSet.has(act.wwVoteTarget)) {
+    } else if (act.wwVoteTarget !== p.id && !deadSet.has(act.wwVoteTarget)) {
       if (!tally[act.wwVoteTarget]) tally[act.wwVoteTarget] = [];
       tally[act.wwVoteTarget].push(p.id);
     }

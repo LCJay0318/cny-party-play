@@ -1,129 +1,143 @@
 /**
- * 結算頁各遊戲角色的背景插畫 SVG 與主題樣式
- * 採輕量內嵌向量插畫，零外部圖檔延遲且確保前景文字清晰可讀
+ * 角色主題向量插畫（精準 88x58 構圖＋preserveAspectRatio="xMidYMid meet"）
+ * 專為矮長型結算卡片（避開右側分數欄）與翻開後角色牌設計，保證完整顯示不裁切
  */
 
 const ROLE_SVGS = {
-  // 🐺 狼人：滿月與仰天狼影
+  // 🐺 狼人：完整狼頭剪影＋彎月
   wolf: `
-    <svg viewBox="0 0 180 76" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <circle cx="142" cy="24" r="18" fill="#FDA4AF" opacity="0.55" />
-      <path d="M98 76 L114 48 L120 34 L126 42 L134 30 L137 44 L148 42 L156 50 L150 56 L160 66 L166 76 Z" fill="#E11D48" opacity="0.22" />
-      <path d="M126 48 L131 46 L129 51 Z" fill="#FFF1F2" opacity="0.8" />
-      <circle cx="94" cy="18" r="2" fill="#FB7185" opacity="0.55" />
-      <circle cx="108" cy="12" r="1.6" fill="#FB7185" opacity="0.45" />
-      <circle cx="168" cy="16" r="2.2" fill="#FB7185" opacity="0.5" />
+    <svg viewBox="0 0 88 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <path d="M68 9 A11 11 0 1 0 79 25 A8.5 8.5 0 1 1 68 9 Z" fill="#E06356" opacity="0.45" />
+      <path d="M18 52 L24 27 L31 12 L38 22 L47 22 L54 12 L59 27 L64 36 L54 44 L44 52 L32 52 Z" fill="#D4504A" opacity="0.34" />
+      <polygon points="34,30 39,28 38,33" fill="#FFF5F5" opacity="0.92" />
+      <polygon points="51,30 46,28 47,33" fill="#FFF5F5" opacity="0.92" />
+      <polygon points="41,38 45,38 43,42" fill="#9E2B2B" opacity="0.45" />
+      <circle cx="16" cy="14" r="2" fill="#E06356" opacity="0.45" />
     </svg>`,
 
-  // 🔮 預言家：水晶球與星芒
+  // 🔮 預言家：完整水晶球＋底座＋魔法星芒
   seer: `
-    <svg viewBox="0 0 180 76" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <circle cx="136" cy="36" r="24" fill="#A78BFA" opacity="0.24" />
-      <circle cx="136" cy="36" r="16" fill="#7C3AED" opacity="0.22" />
-      <path d="M128 28 Q134 22 142 26" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.7" />
-      <path d="M118 62 Q136 54 154 62 L158 72 L114 72 Z" fill="#6D28D9" opacity="0.24" />
-      <path d="M102 22 L104 16 L106 22 L112 24 L106 26 L104 32 L102 26 L96 24 Z" fill="#7C3AED" opacity="0.32" />
-      <path d="M164 18 L165.5 14 L167 18 L171 19.5 L167 21 L165.5 25 L164 21 L160 19.5 Z" fill="#7C3AED" opacity="0.36" />
+    <svg viewBox="0 0 88 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <circle cx="44" cy="25" r="19" fill="#7C5CE6" opacity="0.22" />
+      <circle cx="44" cy="25" r="13.5" fill="#5B5BD6" opacity="0.3" />
+      <path d="M36 19 Q42 13 50 17" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" opacity="0.88" />
+      <path d="M29 45 Q44 39 59 45 L62 53 H26 Z" fill="#5B5BD6" opacity="0.38" />
+      <path d="M16 18 L18 12 L20 18 L26 20 L20 22 L18 28 L16 22 L10 20 Z" fill="#7C5CE6" opacity="0.52" />
+      <path d="M70 13 L71.5 9 L73 13 L77 14.5 L73 16 L71.5 20 L70 16 L66 14.5 Z" fill="#7C5CE6" opacity="0.55" />
     </svg>`,
 
-  // 🧪 女巫：魔藥燒瓶與氣泡
+  // 🧪 女巫：完整圓底魔藥燒瓶＋氣泡
   witch: `
-    <svg viewBox="0 0 180 76" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <path d="M130 18 H144 V28 L158 56 Q162 66 151 68 H123 Q112 66 116 56 L130 28 Z" fill="#0D9488" opacity="0.22" />
-      <path d="M120 52 Q137 47 154 52 L157 59 Q159 66 150 67 H124 Q115 66 117 59 Z" fill="#059669" opacity="0.28" />
-      <rect x="127" y="13" width="20" height="5" rx="2.5" fill="#0F766E" opacity="0.3" />
-      <circle cx="132" cy="40" r="3" fill="#34D399" opacity="0.55" />
-      <circle cx="142" cy="34" r="2.2" fill="#34D399" opacity="0.5" />
-      <circle cx="110" cy="24" r="3.5" fill="#10B981" opacity="0.28" />
-      <circle cx="164" cy="28" r="2.5" fill="#10B981" opacity="0.32" />
+    <svg viewBox="0 0 88 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <rect x="37" y="7" width="14" height="5" rx="2.5" fill="#0F766E" opacity="0.46" />
+      <path d="M39 12 H49 V21 L61 42 Q64 51 54 53 H34 Q24 51 27 42 L39 21 Z" fill="#0F9B8E" opacity="0.28" stroke="#0F766E" stroke-width="1.6" stroke-opacity="0.36" />
+      <path d="M29 40 Q44 35 59 40 L60 44 Q62 51 53 52 H35 Q26 51 28 44 Z" fill="#0F9B8E" opacity="0.42" />
+      <circle cx="40" cy="31" r="2.8" fill="#FFFFFF" opacity="0.82" />
+      <circle cx="48" cy="27" r="2" fill="#FFFFFF" opacity="0.75" />
+      <circle cx="20" cy="22" r="3" fill="#14B8A6" opacity="0.45" />
+      <circle cx="69" cy="18" r="2.4" fill="#14B8A6" opacity="0.48" />
+      <circle cx="73" cy="29" r="1.8" fill="#0F9B8E" opacity="0.4" />
     </svg>`,
 
-  // 🔫 獵人：狙擊準心與羽箭
+  // 🔫 獵人：完整狙擊準心＋羽箭
   hunter: `
-    <svg viewBox="0 0 180 76" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <circle cx="138" cy="38" r="22" fill="none" stroke="#D97706" stroke-width="2.5" opacity="0.28" />
-      <circle cx="138" cy="38" r="11" fill="none" stroke="#D97706" stroke-width="2" opacity="0.34" />
-      <circle cx="138" cy="38" r="3.5" fill="#B45309" opacity="0.4" />
-      <line x1="138" y1="10" x2="138" y2="66" stroke="#D97706" stroke-width="2" opacity="0.26" />
-      <line x1="110" y1="38" x2="166" y2="38" stroke="#D97706" stroke-width="2" opacity="0.26" />
-      <path d="M94 56 L118 32" stroke="#B45309" stroke-width="2.5" stroke-linecap="round" opacity="0.24" />
+    <svg viewBox="0 0 88 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <circle cx="44" cy="29" r="20" fill="#F59E0B" opacity="0.16" stroke="#D98218" stroke-width="2.4" stroke-opacity="0.48" />
+      <circle cx="44" cy="29" r="11" fill="none" stroke="#D98218" stroke-width="2.2" stroke-opacity="0.55" />
+      <circle cx="44" cy="29" r="3.8" fill="#B45309" opacity="0.62" />
+      <line x1="44" y1="5" x2="44" y2="53" stroke="#D98218" stroke-width="2" stroke-opacity="0.46" />
+      <line x1="20" y1="29" x2="68" y2="29" stroke="#D98218" stroke-width="2" stroke-opacity="0.46" />
+      <path d="M64 11 L75 11 L75 22" fill="none" stroke="#B45309" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.44" />
+      <line x1="56" y1="29" x2="74" y2="11" stroke="#B45309" stroke-width="2.4" stroke-linecap="round" opacity="0.44" />
     </svg>`,
 
-  // 🧑‍🌾 平民：平安燈籠與村莊屋簷
+  // 🧑‍🌾 平民：完整溫馨小屋＋窗戶＋燈火
   villager: `
-    <svg viewBox="0 0 180 76" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <path d="M96 76 L118 46 L140 76 Z" fill="#0284C7" opacity="0.14" />
-      <path d="M126 76 L148 40 L172 76 Z" fill="#0369A1" opacity="0.18" />
-      <rect x="142" y="56" width="12" height="14" rx="2" fill="#E0F2FE" opacity="0.65" />
-      <circle cx="116" cy="24" r="11" fill="#38BDF8" opacity="0.24" />
-      <path d="M154 20 Q162 14 170 20" fill="none" stroke="#0284C7" stroke-width="2" stroke-linecap="round" opacity="0.25" />
+    <svg viewBox="0 0 88 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <circle cx="69" cy="14" r="7" fill="#3B82F6" opacity="0.24" />
+      <polygon points="18,31 44,10 70,31" fill="#3B82F6" opacity="0.38" />
+      <rect x="25" y="30" width="38" height="22" rx="3" fill="#2563EB" opacity="0.26" />
+      <rect x="38" y="38" width="12" height="14" rx="2" fill="#FFFFFF" opacity="0.78" />
+      <rect x="29" y="35" width="6" height="6" rx="1.5" fill="#FEF3C7" opacity="0.92" />
+      <rect x="53" y="35" width="6" height="6" rx="1.5" fill="#FEF3C7" opacity="0.92" />
     </svg>`,
 
-  // 🕵️ 誰是臥底・臥底
+  // 🕵️ 誰是臥底・臥底：完整偵探帽＋放大鏡
   undercover: `
-    <svg viewBox="0 0 180 76" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <ellipse cx="136" cy="40" rx="28" ry="7" fill="#DC2626" opacity="0.2" />
-      <path d="M118 39 L124 18 Q136 14 148 18 L154 39 Z" fill="#DC2626" opacity="0.24" />
-      <circle cx="146" cy="54" r="11" fill="none" stroke="#B91C1C" stroke-width="3" opacity="0.28" />
-      <line x1="154" y1="62" x2="164" y2="71" stroke="#B91C1C" stroke-width="3.5" stroke-linecap="round" opacity="0.3" />
+    <svg viewBox="0 0 88 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <ellipse cx="40" cy="31" rx="25" ry="6" fill="#E06356" opacity="0.35" />
+      <path d="M23 30 L29 12 Q40 8 51 12 L57 30 Z" fill="#D4504A" opacity="0.4" />
+      <circle cx="59" cy="40" r="9.5" fill="#FFF0ED" fill-opacity="0.65" stroke="#C8463D" stroke-width="2.8" stroke-opacity="0.55" />
+      <line x1="66" y1="47" x2="75" y2="54" stroke="#C8463D" stroke-width="3.5" stroke-linecap="round" opacity="0.55" />
     </svg>`,
 
-  // 🧧 誰是臥底・平民
+  // 🧧 誰是臥底・平民：完整微笑徽章＋星光
   civilian: `
-    <svg viewBox="0 0 180 76" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <ellipse cx="138" cy="38" rx="18" ry="22" fill="#0D9488" opacity="0.2" />
-      <line x1="138" y1="10" x2="138" y2="68" stroke="#0F766E" stroke-width="2" opacity="0.25" />
-      <rect x="130" y="14" width="16" height="4" rx="2" fill="#0F766E" opacity="0.3" />
-      <rect x="130" y="58" width="16" height="4" rx="2" fill="#0F766E" opacity="0.3" />
-      <path d="M98 54 Q108 44 118 54 Q124 48 130 56" fill="none" stroke="#14B8A6" stroke-width="2.5" stroke-linecap="round" opacity="0.28" />
+    <svg viewBox="0 0 88 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <circle cx="44" cy="29" r="20" fill="#0F9B8E" opacity="0.24" stroke="#0F9B8E" stroke-width="2" stroke-opacity="0.36" />
+      <circle cx="37" cy="25" r="2.6" fill="#0F645C" opacity="0.55" />
+      <circle cx="51" cy="25" r="2.6" fill="#0F645C" opacity="0.55" />
+      <path d="M35 33 Q44 41 53 33" fill="none" stroke="#0F645C" stroke-width="2.8" stroke-linecap="round" opacity="0.55" />
+      <path d="M71 14 L72.5 10 L74 14 L78 15.5 L74 17 L72.5 21 L71 17 L67 15.5 Z" fill="#0F9B8E" opacity="0.5" />
     </svg>`,
 
-  // 🃏 誰是臥底・白板
+  // 🃏 誰是臥底・白板：完整神秘問號卡
   white: `
-    <svg viewBox="0 0 180 76" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <rect x="116" y="14" width="38" height="48" rx="7" transform="rotate(8 135 38)" fill="#F59E0B" opacity="0.2" stroke="#D97706" stroke-width="2" stroke-dasharray="4 3" />
-      <text x="135" y="47" text-anchor="middle" font-size="24" font-weight="900" fill="#B45309" opacity="0.34">?</text>
+    <svg viewBox="0 0 88 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <rect x="25" y="7" width="38" height="44" rx="7" transform="rotate(6 44 29)" fill="#F59E0B" opacity="0.22" stroke="#D98218" stroke-width="2.2" stroke-dasharray="4 3" stroke-opacity="0.55" />
+      <text x="44" y="38" text-anchor="middle" font-size="25" font-weight="900" fill="#B45309" opacity="0.55">?</text>
     </svg>`,
 
   // 🔴 機密代碼・紅隊特務
   cn_red: `
-    <svg viewBox="0 0 180 76" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <path d="M138 12 L160 22 V42 C160 56 149 65 138 70 C127 65 116 56 116 42 V22 Z" fill="#DC2626" opacity="0.2" />
-      <circle cx="138" cy="38" r="10" fill="none" stroke="#DC2626" stroke-width="2.5" opacity="0.34" />
-      <circle cx="138" cy="38" r="4" fill="#DC2626" opacity="0.36" />
+    <svg viewBox="0 0 88 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <path d="M44 6 L64 14 V31 C64 43 54 50 44 54 C34 50 24 43 24 31 V14 Z" fill="#DF5B5B" opacity="0.28" stroke="#C84646" stroke-width="2" stroke-opacity="0.45" />
+      <circle cx="44" cy="28" r="8.5" fill="none" stroke="#C84646" stroke-width="2.4" opacity="0.55" />
+      <circle cx="44" cy="28" r="3.5" fill="#C84646" opacity="0.6" />
     </svg>`,
 
   // 🔵 機密代碼・藍隊特務
   cn_blue: `
-    <svg viewBox="0 0 180 76" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <path d="M138 12 L160 22 V42 C160 56 149 65 138 70 C127 65 116 56 116 42 V22 Z" fill="#2563EB" opacity="0.2" />
-      <polygon points="138,24 142,34 152,38 142,42 138,52 134,42 124,38 134,34" fill="#1D4ED8" opacity="0.3" />
+    <svg viewBox="0 0 88 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <path d="M44 6 L64 14 V31 C64 43 54 50 44 54 C34 50 24 43 24 31 V14 Z" fill="#3B74E6" opacity="0.28" stroke="#2558C4" stroke-width="2" stroke-opacity="0.45" />
+      <polygon points="44,17 47.5,25 56,28 47.5,31 44,39 40.5,31 32,28 40.5,25" fill="#2558C4" opacity="0.52" />
     </svg>`,
 
   // 💎 印加寶藏
   gem: `
-    <svg viewBox="0 0 180 76" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <polygon points="122,22 154,22 166,38 138,66 110,38" fill="#F59E0B" opacity="0.2" />
-      <polyline points="110,38 166,38" stroke="#D97706" stroke-width="2" opacity="0.28" />
-      <polyline points="122,22 138,38 154,22" fill="none" stroke="#D97706" stroke-width="2" opacity="0.28" />
+    <svg viewBox="0 0 88 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <polygon points="28,12 60,12 72,26 44,52 16,26" fill="#F59E0B" opacity="0.26" stroke="#D98218" stroke-width="2" stroke-opacity="0.45" />
+      <polyline points="16,26 72,26" stroke="#D98218" stroke-width="1.8" opacity="0.42" />
+      <polyline points="28,12 44,26 60,12" fill="none" stroke="#D98218" stroke-width="1.8" opacity="0.42" />
     </svg>`,
 
   // 📡 心靈感應
   wave: `
-    <svg viewBox="0 0 180 76" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <path d="M106 66 A34 34 0 0 1 174 66" fill="none" stroke="#0D9488" stroke-width="5" opacity="0.18" />
-      <path d="M118 66 A22 22 0 0 1 162 66" fill="none" stroke="#0D9488" stroke-width="4" opacity="0.24" />
-      <circle cx="140" cy="64" r="5" fill="#0D9488" opacity="0.32" />
+    <svg viewBox="0 0 88 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <path d="M16 48 A28 28 0 0 1 72 48" fill="none" stroke="#5B5BD6" stroke-width="5" opacity="0.28" />
+      <path d="M26 48 A18 18 0 0 1 62 48" fill="none" stroke="#0F9B8E" stroke-width="4" opacity="0.36" />
+      <line x1="44" y1="48" x2="59" y2="24" stroke="#5B5BD6" stroke-width="3" stroke-linecap="round" opacity="0.55" />
+      <circle cx="44" cy="48" r="4.5" fill="#5B5BD6" opacity="0.55" />
     </svg>`,
 
-  // 🎨 你畫我猜 / ✍️ 語破天機 / 🤥 唬爛王
+  // 🎉 其他派對遊戲
   party: `
-    <svg viewBox="0 0 180 76" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <circle cx="144" cy="36" r="22" fill="#F59E0B" opacity="0.14" />
-      <circle cx="122" cy="52" r="14" fill="#DC2626" opacity="0.12" />
-      <path d="M158 18 L160 13 L162 18 L167 20 L162 22 L160 27 L158 22 L153 20 Z" fill="#D97706" opacity="0.32" />
+    <svg viewBox="0 0 88 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <path d="M22 48 L36 16 L58 38 Z" fill="#5B5BD6" opacity="0.26" />
+      <circle cx="62" cy="18" r="5" fill="#F59E0B" opacity="0.45" />
+      <circle cx="71" cy="30" r="3.5" fill="#0F9B8E" opacity="0.45" />
+      <path d="M48 12 L50 8 L52 12 L56 14 L52 16 L50 20 L48 16 L44 14 Z" fill="#5B5BD6" opacity="0.48" />
     </svg>`,
 };
+
+/**
+ * 供翻開後的身分卡背面（大張卡片）嵌入角色插畫浮水印
+ */
+export function getRoleCardArt(roleKey) {
+  const svg = ROLE_SVGS[roleKey];
+  if (!svg) return '';
+  return `<div class="role-card-art" aria-hidden="true">${svg}</div>`;
+}
 
 /**
  * 回傳結算頁該玩家卡片的背景樣式類別與角色背景插畫 HTML

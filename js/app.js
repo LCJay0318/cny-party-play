@@ -1182,10 +1182,10 @@ async function shareInviteLink() {
   if (!state.roomCode) return;
   const url = buildInviteUrl(state.roomCode);
   const gameMeta = getGameMeta(state.publicState?.gameId);
-  const text = `🧧 過年來玩《${gameMeta.name}》！點連結直接進房（房號 ${state.roomCode}）：`;
+  const text = `🎉 一起來玩《${gameMeta.name}》！點連結直接進房（房號 ${state.roomCode}）：`;
   if (navigator.share) {
     try {
-      await navigator.share({ title: `團圓派對・${gameMeta.name}`, text, url });
+      await navigator.share({ title: `派對遊戲・${gameMeta.name}`, text, url });
       return;
     } catch {
       // fallback to clipboard
@@ -1230,7 +1230,7 @@ function syncCountdownTicker() {
       const left = Math.max(0, limit - elapsed);
       if (pill) {
         pill.textContent = `${left}s`;
-        pill.style.color = left <= 10 ? 'var(--accent)' : '';
+        pill.style.color = left <= 10 ? 'var(--coral)' : '';
       }
       if (left <= 0 && isHost()) {
         clearInterval(state.countdownTimer);
@@ -1269,8 +1269,8 @@ function syncCountdownTicker() {
 function renderTopBar() {
   topBarEl.innerHTML = `
     <div class="brand-mini">
-      <span class="seal-mark">春</span>
-      <span>團圓派對</span>
+      <span class="seal-mark">派對</span>
+      <span>派對遊戲</span>
     </div>
     <div class="top-actions">
       ${
@@ -1306,7 +1306,7 @@ function renderHome() {
 
   mainEl.innerHTML = `
     <section class="home-hero">
-      <h1>團圓派對・手機桌遊</h1>
+      <h1>派對遊戲・手機桌遊</h1>
       <p>8 款聚會桌遊・免下載免電視，掃 QR Code 即刻開局。</p>
     </section>
 

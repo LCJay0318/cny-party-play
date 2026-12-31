@@ -1,4 +1,5 @@
 import { WW_ROLE_INFO, wwRoleLabel } from '../games/werewolf/engine.js';
+import { getRoleCardArt } from './role-art.js';
 
 /**
  * 渲染《迷你狼人殺》自動上帝畫面
@@ -94,15 +95,18 @@ export function renderWerewolfView({
             <strong>點擊翻開你的秘密身分</strong>
             <span class="envelope-tip">別讓旁邊的玩家看到喔！</span>
           </div>
-          <div class="flip-face flip-back">
-            <div class="secret-word-label">本局身分（再點蓋起）</div>
-            <div class="secret-word-text" style="font-size:32px;">${roleMeta.icon} ${roleMeta.name}</div>
-            <span class="envelope-tip">${escapeHtml(roleMeta.desc)}</span>
-            ${
-              myRole === 'wolf' && wolfTeam.length > 1
-                ? `<div class="badge badge-red" style="margin-top:8px;">狼隊友：${escapeHtml(wolfTeam.map((w) => w.label).join('、'))}</div>`
-                : ''
-            }
+          <div class="flip-face flip-back role-card-back role-bg-${myRole}">
+            ${getRoleCardArt(myRole)}
+            <div class="role-card-content">
+              <div class="secret-word-label">本局身分（再點蓋起）</div>
+              <div class="secret-word-text" style="font-size:32px;">${roleMeta.icon} ${roleMeta.name}</div>
+              <span class="envelope-tip">${escapeHtml(roleMeta.desc)}</span>
+              ${
+                myRole === 'wolf' && wolfTeam.length > 1
+                  ? `<div class="badge badge-red" style="margin-top:8px;">狼隊友：${escapeHtml(wolfTeam.map((w) => w.label).join('、'))}</div>`
+                  : ''
+              }
+            </div>
           </div>
         </div>
       </div>
@@ -487,15 +491,19 @@ export function renderWerewolfView({
                 <p class="helper-note" style="margin-top:4px;">等待其他存活玩家投完後同步開票…</p>
               </section>`
             : `<section class="card">
+                <div class="card-title-row">
+                  <h3 class="card-title">點選你懷疑的玩家（不能投自己）</h3>
+                </div>
                 <div class="vote-grid" id="ww-vote-grid">
                   ${alive
-                    .map(
-                      (p) => `
-                    <button type="button" class="vote-card" data-ww-vote="${escapeHtml(p.id)}">
+                    .map((p) => {
+                      const isSelf = p.id === state.userId;
+                      return `
+                    <button type="button" class="vote-card" data-ww-vote="${escapeHtml(p.id)}" ${isSelf ? 'disabled' : ''}>
                       <span class="vote-avatar">${escapeHtml(p.avatar)}</span>
-                      <span class="vote-name">${escapeHtml(p.name)}${p.id === state.userId ? '（你）' : ''}</span>
-                    </button>`
-                    )
+                      <span class="vote-name">${escapeHtml(p.name)}${isSelf ? '（你）' : ''}</span>
+                    </button>`;
+                    })
                     .join('')}
                 </div>
                 <button type="button" class="btn btn-secondary btn-full" id="ww-vote-skip-btn" style="margin-top:10px;">
@@ -529,7 +537,7 @@ export function renderWerewolfView({
     document.getElementById('claim-host-btn')?.addEventListener('click', onClaimHost);
     document.getElementById('ww-vote-grid')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-ww-vote]');
-      if (!btn) return;
+      if (!btn || btn.disabled) return;
       onSubmitVote(btn.dataset.wwVote);
     });
     document.getElementById('ww-vote-skip-btn')?.addEventListener('click', () => onSubmitVote('skip'));

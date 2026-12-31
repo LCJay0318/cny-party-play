@@ -67,10 +67,10 @@ function buildDialSvg({ targetPos = null, needlePos = null, interactive = false,
     const bull = bandArcPath(DIAL_CX, DIAL_CY, DIAL_R, targetPos - 4, targetPos + 4);
     const tPt = posToXY(DIAL_CX, DIAL_CY, DIAL_R, targetPos);
     targetBands = `
-      ${outer ? `<path d="${outer}" fill="none" stroke="#FDE68A" stroke-width="28" stroke-linecap="butt" />` : ''}
-      ${mid ? `<path d="${mid}" fill="none" stroke="#F59E0B" stroke-width="28" stroke-linecap="butt" />` : ''}
-      ${bull ? `<path d="${bull}" fill="none" stroke="#DC2626" stroke-width="28" stroke-linecap="butt" />` : ''}
-      <circle cx="${tPt.x.toFixed(1)}" cy="${tPt.y.toFixed(1)}" r="5.5" fill="#ffffff" stroke="#DC2626" stroke-width="2.5" />
+      ${outer ? `<path d="${outer}" fill="none" stroke="#F7DC9C" stroke-width="28" stroke-linecap="butt" />` : ''}
+      ${mid ? `<path d="${mid}" fill="none" stroke="#F0A23A" stroke-width="28" stroke-linecap="butt" />` : ''}
+      ${bull ? `<path d="${bull}" fill="none" stroke="#E06356" stroke-width="28" stroke-linecap="butt" />` : ''}
+      <circle cx="${tPt.x.toFixed(1)}" cy="${tPt.y.toFixed(1)}" r="5.5" fill="#F9F9FF" stroke="#E06356" stroke-width="2.5" />
     `;
   }
 
@@ -80,20 +80,20 @@ function buildDialSvg({ targetPos = null, needlePos = null, interactive = false,
     const polyPts = buildNeedlePolygonPoints(needlePos);
     needleSvg = `
       <g id="wl-needle-group" filter="url(#wl-drop-shadow)">
-        <polygon id="wl-needle-poly" points="${polyPts}" fill="#DC2626" stroke="#ffffff" stroke-width="2" stroke-linejoin="round" />
-        <circle cx="${DIAL_CX}" cy="${DIAL_CY}" r="12" fill="#334155" stroke="#ffffff" stroke-width="2.5" />
-        <circle cx="${DIAL_CX}" cy="${DIAL_CY}" r="4.5" fill="#F8FAFC" />
+        <polygon id="wl-needle-poly" points="${polyPts}" fill="#5B5BD6" stroke="#F9F9FF" stroke-width="2.2" stroke-linejoin="round" />
+        <circle cx="${DIAL_CX}" cy="${DIAL_CY}" r="12" fill="#3B3E78" stroke="#F9F9FF" stroke-width="2.5" />
+        <circle cx="${DIAL_CX}" cy="${DIAL_CY}" r="4.5" fill="#ECEBFF" />
         <g id="wl-handle-group" transform="translate(${handlePt.x.toFixed(1)}, ${handlePt.y.toFixed(1)})">
-          ${interactive ? '<circle r="19" fill="rgba(220, 38, 38, 0.16)" class="wl-handle-pulse" />' : ''}
-          <circle r="12.5" fill="#ffffff" stroke="#DC2626" stroke-width="3.2" />
-          <circle r="4.5" fill="#DC2626" />
+          ${interactive ? '<circle r="19" fill="rgba(91, 91, 214, 0.2)" class="wl-handle-pulse" />' : ''}
+          <circle r="12.5" fill="#F9F9FF" stroke="#5B5BD6" stroke-width="3.2" />
+          <circle r="4.8" fill="#5B5BD6" />
         </g>
       </g>
     `;
   } else {
     needleSvg = `
-      <circle cx="${DIAL_CX}" cy="${DIAL_CY}" r="9" fill="#475569" stroke="#ffffff" stroke-width="2" />
-      <circle cx="${DIAL_CX}" cy="${DIAL_CY}" r="3.5" fill="#ffffff" />
+      <circle cx="${DIAL_CX}" cy="${DIAL_CY}" r="9" fill="#4A5070" stroke="#F9F9FF" stroke-width="2" />
+      <circle cx="${DIAL_CX}" cy="${DIAL_CY}" r="3.5" fill="#F9F9FF" />
     `;
   }
 
@@ -102,8 +102,8 @@ function buildDialSvg({ targetPos = null, needlePos = null, interactive = false,
       const pt = posToXY(DIAL_CX, DIAL_CY, DIAL_R - 25, m.pos);
       const outerPt = posToXY(DIAL_CX, DIAL_CY, DIAL_R, m.pos);
       return `
-        <line x1="${DIAL_CX}" y1="${DIAL_CY}" x2="${outerPt.x.toFixed(1)}" y2="${outerPt.y.toFixed(1)}" stroke="${m.isMe ? '#334155' : '#94a3b8'}" stroke-width="${m.isMe ? '2.6' : '1.6'}" stroke-dasharray="${m.isMe ? '' : '3 3'}" opacity="0.9" />
-        <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="12.5" fill="${m.isMe ? '#334155' : '#ffffff'}" stroke="${m.isMe ? '#DC2626' : '#CBD5E1'}" stroke-width="2" />
+        <line x1="${DIAL_CX}" y1="${DIAL_CY}" x2="${outerPt.x.toFixed(1)}" y2="${outerPt.y.toFixed(1)}" stroke="${m.isMe ? '#5B5BD6' : '#94a3b8'}" stroke-width="${m.isMe ? '2.6' : '1.6'}" stroke-dasharray="${m.isMe ? '' : '3 3'}" opacity="0.9" />
+        <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="12.5" fill="${m.isMe ? '#5B5BD6' : '#F9F9FF'}" stroke="${m.isMe ? '#3B3E78' : '#C2C8E6'}" stroke-width="2" />
         <text x="${pt.x.toFixed(1)}" y="${(pt.y + 4).toFixed(1)}" text-anchor="middle" font-size="12">${m.avatar}</text>
       `;
     })
