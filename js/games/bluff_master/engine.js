@@ -213,7 +213,8 @@ export function resolveBluffRound(publicState, actionsMap, hostMeta) {
     if (act?.bmVoteKey === roundKey && act.bmVoteOptId && votesByOpt[act.bmVoteOptId]) {
       // 防止投到自己的假答案
       const opt = optionMeta.find((o) => o.id === act.bmVoteOptId);
-      if (opt && !opt.authorIds.includes(p.id)) {
+      const optAuthors = Array.isArray(opt?.authorIds) ? opt.authorIds : [];
+      if (opt && !optAuthors.includes(p.id)) {
         votesByOpt[act.bmVoteOptId].push(p.id);
       }
     }
@@ -226,20 +227,21 @@ export function resolveBluffRound(publicState, actionsMap, hostMeta) {
 
   const breakdown = optionMeta.map((o) => {
     const voters = votesByOpt[o.id] || [];
+    const authors = Array.isArray(o.authorIds) ? o.authorIds : [];
     if (o.isReal) {
       voters.forEach((vid) => {
         roundDeltas[vid] = (roundDeltas[vid] || 0) + 100;
       });
     } else {
-      o.authorIds.forEach((aid) => {
+      authors.forEach((aid) => {
         roundDeltas[aid] = (roundDeltas[aid] || 0) + voters.length * 50;
       });
     }
     return {
       id: o.id,
       text: o.text,
-      isReal: o.isReal,
-      authorIds: o.authorIds,
+      isReal: Boolean(o.isReal),
+      authorIds: authors,
       voterIds: voters,
     };
   });
@@ -247,7 +249,7 @@ export function resolveBluffRound(publicState, actionsMap, hostMeta) {
   // 排序：真實答案排第一，其餘按騙到票數高低排
   breakdown.sort((a, b) => {
     if (a.isReal !== b.isReal) return a.isReal ? -1 : 1;
-    return b.voterIds.length - a.voterIds.length;
+    return (b.voterIds?.length || 0) - (a.voterIds?.length || 0);
   });
 
   const nextScores = { ...(game.scores || {}) };
@@ -256,7 +258,9 @@ export function resolveBluffRound(publicState, actionsMap, hostMeta) {
   });
 
   const realRow = breakdown.find((r) => r.isReal);
-  const topBluffer = breakdown.find((r) => !r.isReal && r.authorIds.length > 0 && r.voterIds.length > 0);
+  const topBluffer = breakdown.find(
+    (r) => !r.isReal && (r.authorIds?.length || 0) > 0 && (r.voterIds?.length || 0) > 0
+  );
 
   return {
     game: {
@@ -342,7 +346,7 @@ export function pickBotBluffLie(hostMeta, usedTexts = []) {
  * AI 試玩機器人投票
  */
 export function pickBotBluffVote(optionMeta, botId) {
-  const valid = (optionMeta || []).filter((o) => !o.authorIds.includes(botId));
+  const valid = (optionMeta || []).filter((o) => !(Array.isArray(o.authorIds) ? o.authorIds : []).includes(botId));
   if (valid.length === 0) return null;
   return valid[Math.floor(Math.random() * valid.length)].id;
 }

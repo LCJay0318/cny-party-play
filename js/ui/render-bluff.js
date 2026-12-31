@@ -111,8 +111,12 @@ export function renderBluffView({
   if (game.phase === 'bm_vote') {
     const votedSet = new Set(game.votedIds || []);
     const haveVoted = votedSet.has(state.userId);
-    const myOwnOptId = state.secret?.ownOptionId || null;
-    const options = game.options || [];
+    const secretMatchesRound =
+      state.secret?.gameId === 'bluff_master' &&
+      state.secret?.matchId === game.matchId &&
+      state.secret?.round === game.round;
+    const myOwnOptId = secretMatchesRound ? state.secret?.ownOptionId || null : null;
+    const options = Array.isArray(game.options) ? game.options : [];
 
     mainEl.innerHTML = `
       ${renderHostOfflineBanner()}
@@ -186,6 +190,10 @@ export function renderBluffView({
     document.getElementById('bm-options-list')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-bm-opt]');
       if (!btn || btn.disabled) return;
+      // 立即鎖定按鈕避免重複連點
+      document.querySelectorAll('#bm-options-list [data-bm-opt]').forEach((el) => {
+        el.disabled = true;
+      });
       onSubmitVote(btn.dataset.bmOpt);
     });
     document.getElementById('bm-force-reveal-btn')?.addEventListener('click', onForceResolveVotes);
@@ -195,7 +203,7 @@ export function renderBluffView({
   // 階段 3：揭曉真相與被騙名單
   if (game.phase === 'bm_reveal') {
     const rev = game.reveal || {};
-    const breakdown = rev.breakdown || [];
+    const breakdown = Array.isArray(rev.breakdown) ? rev.breakdown : [];
     const scores = game.scores || {};
     const deltas = rev.roundDeltas || {};
 
@@ -216,27 +224,29 @@ export function renderBluffView({
         <div class="bluff-reveal-list">
           ${breakdown
             .map((row) => {
-              const authors = (row.authorIds || [])
+              const authorIds = Array.isArray(row.authorIds) ? row.authorIds : [];
+              const voterIds = Array.isArray(row.voterIds) ? row.voterIds : [];
+              const authors = authorIds
                 .map((uid) => `${pub.players?.[uid]?.avatar || ''}${pub.players?.[uid]?.name || ''}`)
                 .join('、');
-              const voters = (row.voterIds || [])
+              const voters = voterIds
                 .map((uid) => `${pub.players?.[uid]?.avatar || ''}${pub.players?.[uid]?.name || ''}`)
                 .join('、');
               return `
-              <div class="bluff-reveal-row ${row.isReal ? 'is-real' : row.voterIds.length > 0 ? 'fooled' : ''}">
+              <div class="bluff-reveal-row ${row.isReal ? 'is-real' : voterIds.length > 0 ? 'fooled' : ''}">
                 <div class="bluff-reveal-top">
                   <strong>${escapeHtml(row.text)}</strong>
                   ${
                     row.isReal
                       ? '<span class="badge badge-jade">✓ 真相 (+100)</span>'
-                      : row.authorIds.length > 0
-                        ? `<span class="badge ${row.voterIds.length > 0 ? 'badge-red' : 'badge-muted'}">${escapeHtml(authors)} 掰的${row.voterIds.length > 0 ? ` (+${row.voterIds.length * 50})` : ''}</span>`
+                      : authorIds.length > 0
+                        ? `<span class="badge ${voterIds.length > 0 ? 'badge-red' : 'badge-muted'}">${escapeHtml(authors)} 掰的${voterIds.length > 0 ? ` (+${voterIds.length * 50})` : ''}</span>`
                         : '<span class="badge badge-muted">系統干擾項</span>'
                   }
                 </div>
                 <div class="bluff-reveal-voters">
                   ${
-                    row.voterIds.length > 0
+                    voterIds.length > 0
                       ? `${row.isReal ? '答對：' : '被騙：'}${escapeHtml(voters)}`
                       : '無人上當'
                   }
