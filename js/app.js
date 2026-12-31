@@ -40,6 +40,7 @@ import { renderIncanView } from './ui/render-incan.js';
 import { renderJustOneView } from './ui/render-justone.js';
 import { createQrSvg } from './utils/qrcode.js';
 import { soundFX } from './utils/sound.js';
+import { launchConfetti } from './utils/confetti.js';
 
 const PROFILE_KEY = 'cny_party_profile_v1';
 const LAST_ROOM_KEY = 'cny_party_last_room_v1';
@@ -224,6 +225,7 @@ async function subscribeToRoom(roomCode) {
       const phaseKey = `${pub.gameId}_${g.matchId}_${nextPhase}_${g.round || 0}_${g.tieRound || 0}_${g.expedition || 0}_${g.step || 0}`;
       if (phaseKey !== state.lastPhaseKey) {
         state.lastPhaseKey = phaseKey;
+        state.pendingPhaseEnter = true;
         clearTimeout(state.botTimer);
         state.botTimer = null;
         state.miniPeekOpen = false;
@@ -237,8 +239,12 @@ async function subscribeToRoom(roomCode) {
           soundFX.flip();
         } else if (nextPhase === 'vote_result' || nextPhase === 'incan_round_end' || nextPhase === 'jo_round_end') {
           soundFX.reveal();
+          if (nextPhase === 'jo_round_end' && g.roundOutcome === 'correct') {
+            launchConfetti({ count: 44, duration: 2000 });
+          }
         } else if (nextPhase === 'gameover') {
           soundFX.win();
+          launchConfetti({ count: 80, duration: 3000 });
         } else if (nextPhase === 'describe' && prevPhase === 'reveal') {
           soundFX.join();
         }
@@ -1228,10 +1234,9 @@ function renderHome() {
   const chosenMeta = getGameMeta(state.selectedGameId);
 
   mainEl.innerHTML = `
-    <section class="hero-card">
-      <div class="hero-kicker">LUNAR NEW YEAR PARTY</div>
-      <h1>過年手機桌遊合輯</h1>
-      <p>免下載 App、免共用電腦！房主開房給大家掃 QR Code 或點 LINE 連結，同一個房間暢玩三款經典派對遊戲。</p>
+    <section class="home-hero">
+      <h1>團圓派對・手機桌遊</h1>
+      <p>免下載、免電視，掃 QR Code 即刻開局。</p>
     </section>
 
     ${
@@ -1241,12 +1246,8 @@ function renderHome() {
     }
 
     <section class="card">
-      <div class="card-title-row">
-        <h2 class="card-title">1. 設定你的玩家資料</h2>
-      </div>
-
       <div class="field">
-        <label class="field-label" for="nickname-input">你的暱稱（長輩叫得出的名字最讚）</label>
+        <label class="field-label" for="nickname-input">玩家暱稱</label>
         <input
           id="nickname-input"
           class="input"
@@ -1259,7 +1260,7 @@ function renderHome() {
       </div>
 
       <div class="field">
-        <span class="field-label">選擇過年頭像</span>
+        <span class="field-label">頭像</span>
         <div class="avatar-grid" id="avatar-grid">
           ${AVATAR_LIST.map(
             (av) => `
@@ -1276,8 +1277,8 @@ function renderHome() {
 
     <section class="card">
       <div class="card-title-row">
-        <h2 class="card-title">2. 選擇想先玩的遊戲</h2>
-        <span class="badge badge-gold">進房後隨時可換</span>
+        <h2 class="card-title">選擇遊戲</h2>
+        <span class="badge badge-muted">房內可隨時切換</span>
       </div>
       <div class="game-strip" id="home-game-picker">
         ${GAME_REGISTRY.map(
@@ -1301,12 +1302,8 @@ function renderHome() {
     </section>
 
     <section class="card">
-      <div class="card-title-row">
-        <h2 class="card-title">3. 開房或加入親友房間</h2>
-      </div>
-
-      <button type="button" class="btn btn-primary btn-full" id="create-room-btn" ${state.busy ? 'disabled' : ''}>
-        ${state.busy ? '連線準備中…' : `${chosenMeta.icon} 開新房間・玩《${escapeHtml(chosenMeta.name)}》`}
+      <button type="button" class="btn btn-accent btn-full" id="create-room-btn" ${state.busy ? 'disabled' : ''}>
+        ${state.busy ? '連線中…' : `開房・玩《${escapeHtml(chosenMeta.name)}》`}
       </button>
 
       <div class="divider-label">或輸入房號加入</div>
@@ -1321,7 +1318,7 @@ function renderHome() {
           value="${escapeHtml(state.joinCodeInput)}"
           aria-label="輸入 4 碼房號"
         />
-        <button type="button" class="btn btn-gold" id="join-room-btn" ${state.busy ? 'disabled' : ''}>
+        <button type="button" class="btn btn-primary" id="join-room-btn" ${state.busy ? 'disabled' : ''}>
           加入房間
         </button>
       </div>
@@ -1486,20 +1483,16 @@ function renderLobby() {
     <section class="invite-card">
       <div class="qr-thumb" id="lobby-qr-thumb" title="點擊放大 QR Code">${qrSvg}</div>
       <div class="invite-info">
-        <span class="invite-code-label">房號（點擊 QR Code 放大）</span>
-        <div class="invite-code">${escapeHtml(state.roomCode)}</div>
-        <span class="invite-hint">掃碼或傳連結到 LINE 即可進房</span>
-        <div class="btn-row" style="margin-top:4px;">
-          <button type="button" class="btn btn-sm btn-primary" id="lobby-share-btn">📤 傳到 LINE / 複製</button>
+        <div class="invite-top">
+          <span class="invite-code-label">房號（點圖放大）</span>
+          <span class="invite-hint">${players.length}/12 人</span>
         </div>
+        <div class="invite-code">${escapeHtml(state.roomCode)}</div>
+        <button type="button" class="btn btn-sm btn-primary btn-full" id="lobby-share-btn">分享連結 / 複製房號</button>
       </div>
     </section>
 
     <section class="card">
-      <div class="card-title-row">
-        <h2 class="card-title">切換遊戲（免重掃 QR Code）</h2>
-        <span class="badge badge-gold">${host ? '房主點擊切換' : `目前：${gameMeta.name}`}</span>
-      </div>
       <div class="game-tabs" id="lobby-game-tabs">
         ${GAME_REGISTRY.map(
           (g) => `
@@ -1514,43 +1507,38 @@ function renderLobby() {
           </button>`
         ).join('')}
       </div>
-      <p class="helper-note" style="margin-top:10px;">${escapeHtml(gameMeta.description)}</p>
+      <p class="helper-note" style="margin-top:8px;">${escapeHtml(gameMeta.description)}</p>
     </section>
 
     <section class="card">
       <div class="card-title-row">
-        <h2 class="card-title">房間玩家（${players.length} / 12 人）</h2>
+        <h2 class="card-title">玩家名單</h2>
         ${
           host && players.length < 10
-            ? `<button type="button" class="btn btn-sm btn-secondary" id="add-bot-btn">＋ 試玩機器人</button>`
-            : `<span class="badge badge-jade">${gameMeta.minPlayers} 人以上可開局</span>`
+            ? `<button type="button" class="btn btn-sm btn-secondary" id="add-bot-btn" style="min-height:28px;padding:0 9px;font-size:11.5px;">＋ 試玩機器人</button>`
+            : `<span class="badge badge-muted">${gameMeta.minPlayers} 人可開局</span>`
         }
       </div>
 
-      <div class="player-list">
+      <div class="player-grid-compact">
         ${players
           .map((p) => {
             const isP = p.id === state.userId;
             const isH = p.id === pub.hostId;
+            const tags = [isH ? '房主' : '', isP ? '你' : '', p.isBot ? 'AI' : ''].filter(Boolean).join('·');
             return `
-            <div class="player-row ${isP ? 'me' : ''}">
-              <div class="player-avatar">
+            <div class="player-chip-card ${isP ? 'me' : ''}">
+              <div class="player-avatar-sm">
                 ${escapeHtml(p.avatar)}
                 <span class="presence-dot ${p.online === false ? 'offline' : ''}" title="${p.online === false ? '離線' : '在線'}"></span>
               </div>
-              <div class="player-main">
-                <div class="player-name">
-                  <span>${escapeHtml(p.name)}</span>
-                  ${isH ? '<span class="badge badge-red">房主</span>' : ''}
-                  ${isP ? '<span class="badge badge-gold">你</span>' : ''}
-                  ${p.isBot ? '<span class="badge badge-muted">試玩 AI</span>' : ''}
-                </div>
-                <div class="player-sub">${p.online === false ? '暫時離開畫面' : '已就緒，等待開局'}</div>
+              <div class="player-chip-main">
+                <div class="player-chip-name">${escapeHtml(p.name)}</div>
+                <div class="player-chip-sub tabular">${tags ? `${tags} · ` : ''}${p.score || 0} 分</div>
               </div>
-              <span class="score-pill">🧧 ${p.score || 0}</span>
               ${
                 host && !isP
-                  ? `<button type="button" class="icon-btn" data-kick-id="${escapeHtml(p.id)}" title="移除玩家" aria-label="移除 ${escapeHtml(p.name)}">✕</button>`
+                  ? `<button type="button" class="icon-btn icon-btn-sm" data-kick-id="${escapeHtml(p.id)}" title="移除玩家" aria-label="移除 ${escapeHtml(p.name)}">✕</button>`
                   : ''
               }
             </div>`;
@@ -1562,23 +1550,22 @@ function renderLobby() {
     <section class="card">
       <div class="card-title-row">
         <h2 class="card-title">《${escapeHtml(gameMeta.name)}》設定</h2>
-        <span class="badge badge-muted">${host ? '房主可調整' : '由房主設定'}</span>
+        <span class="badge badge-muted">${host ? '房主可調' : '房主設定'}</span>
       </div>
       ${renderLobbySettingsFields(pub, host, players)}
     </section>
 
     ${
       host
-        ? `<button type="button" class="btn btn-primary btn-full" id="start-game-btn" ${needMore > 0 ? 'disabled' : ''}>
+        ? `<button type="button" class="btn btn-accent btn-full" id="start-game-btn" ${needMore > 0 ? 'disabled' : ''}>
             ${
               needMore > 0
-                ? `還差 ${needMore} 人即可開始（或按上方加試玩機器人）`
-                : `🧨 開始玩《${escapeHtml(gameMeta.name)}》！`
+                ? `還差 ${needMore} 人開始（可加試玩機器人）`
+                : `開始玩《${escapeHtml(gameMeta.name)}》`
             }
           </button>`
-        : `<div class="card card-gold" style="text-align:center;">
-            <strong>等待房主「${escapeHtml(pub.players?.[pub.hostId]?.name || '')}」開始《${escapeHtml(gameMeta.name)}》…</strong>
-            <p class="helper-note" style="margin-top:4px;">人齊後房主按開始，每支手機會立即同步進入遊戲！</p>
+        : `<div class="card card-subtle" style="text-align:center;">
+            <strong style="font-size:13.5px;">等待房主「${escapeHtml(pub.players?.[pub.hostId]?.name || '')}」開始遊戲…</strong>
           </div>`
     }
   `;
@@ -1669,52 +1656,58 @@ function renderRevealPhase() {
 
     <section class="phase-banner">
       <div>
-        <div class="phase-label">第 ${game.matchId} 局・秘密配詞</div>
-        <h2 class="phase-title">查看你的專屬紅包詞卡</h2>
+        <div class="phase-label">誰是臥底・第 ${game.matchId} 局</div>
+        <h2 class="phase-title">翻開你的秘密詞卡</h2>
       </div>
-      <span class="progress-pill">${readySet.size} / ${alive.length} 已確認</span>
+      <span class="progress-pill">${readySet.size}/${alive.length} 已確認</span>
     </section>
 
-    <section class="envelope-stage">
-      <div class="red-envelope ${state.wordRevealed ? 'revealed' : ''}" id="secret-envelope-card" role="button" tabindex="0">
-        <div class="envelope-flap"></div>
-        ${
-          !state.wordRevealed
-            ? `
-            <div class="wax-seal">密</div>
-            <strong style="font-size:20px;margin-bottom:6px;">點擊拆開秘密詞卡</strong>
-            <span class="envelope-tip">小心別讓坐旁邊的親戚偷瞄到喔！</span>
-          `
-            : `
-            <div class="secret-word-label">本局你的詞彙是（再點一下蓋起）</div>
-            <div class="secret-word-text ${secret?.isWhite ? 'white-card' : ''}">
-              ${escapeHtml(secret?.word || '載入秘密詞中…')}
-            </div>
-            <span class="envelope-tip">
-              ${
-                secret?.isWhite
-                  ? '你是白板！先聽別人描述，假裝自己有詞並猜出平民詞！'
-                  : '你不會知道自己是平民還是臥底，仔細聽大家怎麼形容！'
-              }
-            </span>
-          `
-        }
+    <div
+      class="flip-scene ${state.wordRevealed ? 'flipped' : ''}"
+      id="secret-envelope-card"
+      role="button"
+      tabindex="0"
+      aria-label="翻開或蓋起秘密詞卡"
+    >
+      <div class="flip-card">
+        <div class="flip-face flip-front">
+          <div class="flip-seal">密</div>
+          <strong>點擊翻開秘密詞</strong>
+          <span class="envelope-tip">小心別讓旁邊的人看到</span>
+        </div>
+        <div class="flip-face flip-back">
+          <div class="secret-word-label">本局詞彙（再點一下蓋起）</div>
+          <div class="secret-word-text ${secret?.isWhite ? 'white-card' : ''}">
+            ${escapeHtml(secret?.word || '載入中…')}
+          </div>
+          <span class="envelope-tip">
+            ${
+              secret?.isWhite
+                ? '你是白板，先聽別人描述並猜出平民詞'
+                : '仔細聽大家描述，找出詞彙不同的人'
+            }
+          </span>
+        </div>
       </div>
+    </div>
 
-      <button
-        type="button"
-        class="btn ${myReady ? 'btn-jade' : 'btn-primary'} btn-full"
-        id="confirm-word-btn"
-        ${!state.wordRevealed || myReady ? 'disabled' : ''}
-      >
-        ${myReady ? '✓ 已確認，等待其他人看詞…' : state.wordRevealed ? '👌 我記住了，準備開始！' : '請先點擊上方紅包查看你的詞'}
-      </button>
-    </section>
+    <button
+      type="button"
+      class="btn ${myReady ? 'btn-jade' : 'btn-accent'} btn-full"
+      id="confirm-word-btn"
+      ${!state.wordRevealed || myReady ? 'disabled' : ''}
+    >
+      ${myReady ? '✓ 已確認，等待其他人…' : state.wordRevealed ? '我記住了，準備開始' : '請先翻開上方詞卡'}
+    </button>
 
     <section class="card">
       <div class="card-title-row">
-        <h3 class="card-title">本局角色配置與確認進度</h3>
-        <span class="badge badge-gold">${game.undercoverCount} 臥底${game.whiteCount ? ' + 1 白板' : ''}</span>
+        <h3 class="card-title">確認進度（${game.undercoverCount} 臥底${game.whiteCount ? ' + 1 白板' : ''}）</h3>
+        ${
+          isHost()
+            ? `<button type="button" class="btn btn-sm btn-secondary" id="host-skip-reveal-btn" style="min-height:28px;padding:0 9px;font-size:11.5px;">直接發言 →</button>`
+            : ''
+        }
       </div>
       <div class="turn-chips">
         ${alive
@@ -1726,31 +1719,31 @@ function renderRevealPhase() {
           )
           .join('')}
       </div>
-      ${
-        isHost()
-          ? `<div style="margin-top:12px;">
-              <button type="button" class="btn btn-sm btn-secondary btn-full" id="host-skip-reveal-btn">房主直接進入發言階段 →</button>
-            </div>`
-          : ''
-      }
     </section>
   `;
 
   document.getElementById('claim-host-btn')?.addEventListener('click', handleClaimHost);
+
+  const flipEl = document.getElementById('secret-envelope-card');
+  const confirmBtn = document.getElementById('confirm-word-btn');
   const toggleCard = () => {
     state.wordRevealed = !state.wordRevealed;
     soundFX.flip();
-    render();
+    flipEl?.classList.toggle('flipped', state.wordRevealed);
+    if (confirmBtn && !myReady) {
+      confirmBtn.disabled = !state.wordRevealed;
+      confirmBtn.textContent = state.wordRevealed ? '我記住了，準備開始' : '請先翻開上方詞卡';
+    }
   };
-  document.getElementById('secret-envelope-card')?.addEventListener('click', toggleCard);
-  document.getElementById('secret-envelope-card')?.addEventListener('keydown', (e) => {
+  flipEl?.addEventListener('click', toggleCard);
+  flipEl?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       toggleCard();
     }
   });
 
-  document.getElementById('confirm-word-btn')?.addEventListener('click', async () => {
+  confirmBtn?.addEventListener('click', async () => {
     soundFX.tap();
     state.wordRevealed = false;
     await state.transport.submitAction(state.roomCode, state.userId, {
@@ -1988,11 +1981,11 @@ function renderVotePhase() {
               <div style="margin-top:14px;">
                 <button
                   type="button"
-                  class="btn btn-primary btn-full"
+                  class="btn btn-accent btn-full"
                   id="submit-vote-btn"
                   ${state.selectedVoteTarget ? '' : 'disabled'}
                 >
-                  🗳️ 確認秘密投票
+                  確認秘密投票
                 </button>
               </div>
             </section>`
@@ -2080,13 +2073,13 @@ function renderVoteResultPhase() {
   } else if (elimPlayer) {
     const isUnd = vr.eliminatedRole === 'undercover';
     bannerHtml = `
-      <div class="outcome-banner ${isUnd ? 'civilians' : ''}">
+      <div class="outcome-banner ${isUnd ? 'civilians' : 'bust'}">
         <h2>${escapeHtml(elimPlayer.avatar)} ${escapeHtml(elimPlayer.name)} 出局！</h2>
-        <p>揭曉真實身分：<strong>${roleLabel(vr.eliminatedRole)}</strong></p>
+        <p>真實身分：<strong>${roleLabel(vr.eliminatedRole)}</strong></p>
       </div>
     `;
     if (vr.winInfo) {
-      nextBtnText = '🏆 查看最終結算與紅包積分榜';
+      nextBtnText = '查看最終結算與紅包榜';
     }
   }
 
@@ -2096,7 +2089,7 @@ function renderVoteResultPhase() {
 
     <section class="card">
       <div class="card-title-row">
-        <h3 class="card-title">本輪開票明細</h3>
+        <h3 class="card-title">開票結果</h3>
         <span class="badge badge-muted">第 ${game.round} 輪</span>
       </div>
       ${
@@ -2104,7 +2097,7 @@ function renderVoteResultPhase() {
           ? '<p class="card-sub">本輪沒有有效票數。</p>'
           : `<div class="tally-list">
               ${tallyEntries
-                .map(([targetId, voterIds]) => {
+                .map(([targetId, voterIds], rowIdx) => {
                   const target = pub.players?.[targetId];
                   const isTop = voterIds.length === maxVotes;
                   const pct = Math.round((voterIds.length / maxVotes) * 100);
@@ -2112,13 +2105,13 @@ function renderVoteResultPhase() {
                     .map((vid) => `${pub.players?.[vid]?.avatar || ''}${pub.players?.[vid]?.name || ''}`)
                     .join('、');
                   return `
-                  <div class="tally-row ${isTop ? 'top' : ''}">
+                  <div class="tally-row ${isTop ? 'top' : ''}" style="--row-idx:${rowIdx}">
                     <div class="tally-head">
                       <span>${escapeHtml(target?.avatar || '')} ${escapeHtml(target?.name || '玩家')}</span>
-                      <span>${voterIds.length} 票</span>
+                      <span class="tabular">${voterIds.length} 票</span>
                     </div>
                     <div class="tally-bar-bg">
-                      <div class="tally-bar-fill" style="width:${pct}%"></div>
+                      <div class="tally-bar-fill" style="--bar-pct:${pct}%"></div>
                     </div>
                     <div class="tally-voters">投票者：${escapeHtml(voterNames)}</div>
                   </div>`;
@@ -2130,9 +2123,9 @@ function renderVoteResultPhase() {
 
     ${
       isHost()
-        ? `<button type="button" class="btn btn-primary btn-full" id="host-proceed-result-btn">${nextBtnText}</button>`
-        : `<div class="card card-gold" style="text-align:center;">
-            <strong>等待房主繼續下一步…</strong>
+        ? `<button type="button" class="btn btn-accent btn-full" id="host-proceed-result-btn">${nextBtnText}</button>`
+        : `<div class="card card-subtle" style="text-align:center;">
+            <strong style="font-size:13.5px;">等待房主繼續…</strong>
           </div>`
     }
   `;
@@ -2247,10 +2240,10 @@ function renderGameOverPhase() {
       isHost()
         ? `<div class="btn-row">
             <button type="button" class="btn btn-secondary" id="back-lobby-btn">回大廳換遊戲</button>
-            <button type="button" class="btn btn-primary" id="play-again-btn">🧨 再來一局（免重掃）</button>
+            <button type="button" class="btn btn-accent" id="play-again-btn">再來一局</button>
           </div>`
-        : `<div class="card card-gold" style="text-align:center;">
-            <strong>不用離開房間！等待房主按「再來一局」或「換遊戲」</strong>
+        : `<div class="card card-subtle" style="text-align:center;">
+            <strong style="font-size:13.5px;">不用離開房間，等待房主開新局…</strong>
           </div>`
     }
   `;
@@ -2268,6 +2261,13 @@ function renderGameOverPhase() {
 
 function render() {
   renderTopBar();
+
+  if (state.pendingPhaseEnter) {
+    state.pendingPhaseEnter = false;
+    mainEl.classList.remove('phase-enter');
+    void mainEl.offsetWidth;
+    mainEl.classList.add('phase-enter');
+  }
 
   if (!state.roomCode || !state.publicState) {
     renderHome();
