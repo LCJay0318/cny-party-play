@@ -248,7 +248,9 @@ export function renderBluffView({
                   ${
                     voterIds.length > 0
                       ? `${row.isReal ? '答對：' : '被騙：'}${escapeHtml(voters)}`
-                      : '無人上當'
+                      : row.isReal
+                        ? '無人猜中真相'
+                        : '無人上當'
                   }
                 </div>
               </div>`;

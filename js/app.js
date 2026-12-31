@@ -49,6 +49,7 @@ import {
   renderExtraGameOverDetail,
   renderExtraGameOverBadge,
 } from './games/extra-controller.js';
+import { getGameOverRoleBackdrop } from './ui/role-art.js';
 import { createQrSvg } from './utils/qrcode.js';
 import { soundFX } from './utils/sound.js';
 import { launchConfetti } from './utils/confetti.js';
@@ -2293,8 +2294,10 @@ function renderGameOverPhase() {
             const gems = summary.bankedGems?.[p.id];
             const rankMedal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
             const extraBadge = renderExtraGameOverBadge(gId, summary, p.id);
+            const backdrop = getGameOverRoleBackdrop(gId, summary, p.id);
             return `
-            <div class="player-row ${p.id === state.userId ? 'me' : ''}">
+            <div class="player-row ${backdrop.className} ${p.id === state.userId ? 'me' : ''}">
+              ${backdrop.html}
               <div class="player-avatar">${escapeHtml(p.avatar)}</div>
               <div class="player-main">
                 <div class="player-name">

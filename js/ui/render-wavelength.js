@@ -1,6 +1,10 @@
 /**
  * 建立半圓光譜轉盤 SVG（0 = 最左, 50 = 正上, 100 = 最右）
  */
+const DIAL_CX = 150;
+const DIAL_CY = 148;
+const DIAL_R = 112;
+
 function posToXY(cx, cy, r, pos) {
   const clamped = Math.max(0, Math.min(100, pos));
   const angle = Math.PI * (1 - clamped / 100);
@@ -20,54 +24,108 @@ function bandArcPath(cx, cy, r, pStart, pEnd) {
   return `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} A ${r} ${r} 0 ${largeArc} 1 ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
 }
 
-function buildDialSvg({ targetPos = null, needlePos = null, markers = [] }) {
-  const cx = 150;
-  const cy = 148;
-  const r = 112;
+/**
+ * 計算顯眼錐形指針的多邊形頂點
+ */
+function buildNeedlePolygonPoints(pos) {
+  const clamped = Math.max(0, Math.min(100, pos));
+  const angle = Math.PI * (1 - clamped / 100);
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  // 垂直於指針方向的單位向量
+  const px = -sin;
+  const py = -cos;
+  const tip = { x: DIAL_CX + (DIAL_R - 4) * cos, y: DIAL_CY - (DIAL_R - 4) * sin };
+  const baseHalf = 6.5;
+  const tipHalf = 2.2;
+  const b1 = { x: DIAL_CX + px * baseHalf, y: DIAL_CY + py * baseHalf };
+  const b2 = { x: DIAL_CX - px * baseHalf, y: DIAL_CY - py * baseHalf };
+  const t1 = { x: tip.x + px * tipHalf, y: tip.y + py * tipHalf };
+  const t2 = { x: tip.x - px * tipHalf, y: tip.y - py * tipHalf };
+  return `${b1.x.toFixed(1)},${b1.y.toFixed(1)} ${t1.x.toFixed(1)},${t1.y.toFixed(1)} ${t2.x.toFixed(1)},${t2.y.toFixed(1)} ${b2.x.toFixed(1)},${b2.y.toFixed(1)}`;
+}
 
-  const baseArc = bandArcPath(cx, cy, r, 0, 100);
+function buildDialSvg({ targetPos = null, needlePos = null, interactive = false, markers = [] }) {
+  const baseArc = bandArcPath(DIAL_CX, DIAL_CY, DIAL_R, 0, 100);
+  const innerRim = bandArcPath(DIAL_CX, DIAL_CY, DIAL_R - 15, 0, 100);
+
+  // 刻度線（每 10 格一條，0 / 25 / 50 / 75 / 100 較明顯）
+  const ticks = [];
+  for (let p = 0; p <= 100; p += 10) {
+    const major = p % 50 === 0;
+    const pIn = posToXY(DIAL_CX, DIAL_CY, DIAL_R - (major ? 14 : 10), p);
+    const pOut = posToXY(DIAL_CX, DIAL_CY, DIAL_R + (major ? 14 : 10), p);
+    ticks.push(
+      `<line x1="${pIn.x.toFixed(1)}" y1="${pIn.y.toFixed(1)}" x2="${pOut.x.toFixed(1)}" y2="${pOut.y.toFixed(1)}" stroke="${major ? '#94a3b8' : '#cbd5e1'}" stroke-width="${major ? '2' : '1.2'}" />`
+    );
+  }
+
   let targetBands = '';
   if (typeof targetPos === 'number') {
-    const outer = bandArcPath(cx, cy, r, targetPos - 17, targetPos + 17);
-    const mid = bandArcPath(cx, cy, r, targetPos - 10, targetPos + 10);
-    const bull = bandArcPath(cx, cy, r, targetPos - 4, targetPos + 4);
-    const tPt = posToXY(cx, cy, r, targetPos);
+    const outer = bandArcPath(DIAL_CX, DIAL_CY, DIAL_R, targetPos - 17, targetPos + 17);
+    const mid = bandArcPath(DIAL_CX, DIAL_CY, DIAL_R, targetPos - 10, targetPos + 10);
+    const bull = bandArcPath(DIAL_CX, DIAL_CY, DIAL_R, targetPos - 4, targetPos + 4);
+    const tPt = posToXY(DIAL_CX, DIAL_CY, DIAL_R, targetPos);
     targetBands = `
-      ${outer ? `<path d="${outer}" fill="none" stroke="#FDE68A" stroke-width="26" stroke-linecap="butt" />` : ''}
-      ${mid ? `<path d="${mid}" fill="none" stroke="#F59E0B" stroke-width="26" stroke-linecap="butt" />` : ''}
-      ${bull ? `<path d="${bull}" fill="none" stroke="#DC2626" stroke-width="26" stroke-linecap="butt" />` : ''}
-      <circle cx="${tPt.x.toFixed(1)}" cy="${tPt.y.toFixed(1)}" r="5" fill="#ffffff" stroke="#DC2626" stroke-width="2.5" />
+      ${outer ? `<path d="${outer}" fill="none" stroke="#FDE68A" stroke-width="28" stroke-linecap="butt" />` : ''}
+      ${mid ? `<path d="${mid}" fill="none" stroke="#F59E0B" stroke-width="28" stroke-linecap="butt" />` : ''}
+      ${bull ? `<path d="${bull}" fill="none" stroke="#DC2626" stroke-width="28" stroke-linecap="butt" />` : ''}
+      <circle cx="${tPt.x.toFixed(1)}" cy="${tPt.y.toFixed(1)}" r="5.5" fill="#ffffff" stroke="#DC2626" stroke-width="2.5" />
     `;
   }
 
   let needleSvg = '';
   if (typeof needlePos === 'number') {
-    const tip = posToXY(cx, cy, r - 6, needlePos);
+    const handlePt = posToXY(DIAL_CX, DIAL_CY, DIAL_R, needlePos);
+    const polyPts = buildNeedlePolygonPoints(needlePos);
     needleSvg = `
-      <line id="wl-needle-line" x1="${cx}" y1="${cy}" x2="${tip.x.toFixed(1)}" y2="${tip.y.toFixed(1)}" stroke="#18181B" stroke-width="4" stroke-linecap="round" />
-      <circle id="wl-needle-tip" cx="${tip.x.toFixed(1)}" cy="${tip.y.toFixed(1)}" r="6" fill="#DC2626" stroke="#ffffff" stroke-width="2" />
-      <circle cx="${cx}" cy="${cy}" r="10" fill="#18181B" />
-      <circle cx="${cx}" cy="${cy}" r="4" fill="#ffffff" />
+      <g id="wl-needle-group" filter="url(#wl-drop-shadow)">
+        <polygon id="wl-needle-poly" points="${polyPts}" fill="#DC2626" stroke="#ffffff" stroke-width="2" stroke-linejoin="round" />
+        <circle cx="${DIAL_CX}" cy="${DIAL_CY}" r="12" fill="#334155" stroke="#ffffff" stroke-width="2.5" />
+        <circle cx="${DIAL_CX}" cy="${DIAL_CY}" r="4.5" fill="#F8FAFC" />
+        <g id="wl-handle-group" transform="translate(${handlePt.x.toFixed(1)}, ${handlePt.y.toFixed(1)})">
+          ${interactive ? '<circle r="19" fill="rgba(220, 38, 38, 0.16)" class="wl-handle-pulse" />' : ''}
+          <circle r="12.5" fill="#ffffff" stroke="#DC2626" stroke-width="3.2" />
+          <circle r="4.5" fill="#DC2626" />
+        </g>
+      </g>
     `;
   } else {
-    needleSvg = `<circle cx="${cx}" cy="${cy}" r="8" fill="#18181B" />`;
+    needleSvg = `
+      <circle cx="${DIAL_CX}" cy="${DIAL_CY}" r="9" fill="#475569" stroke="#ffffff" stroke-width="2" />
+      <circle cx="${DIAL_CX}" cy="${DIAL_CY}" r="3.5" fill="#ffffff" />
+    `;
   }
 
   const markerSvg = markers
     .map((m) => {
-      const pt = posToXY(cx, cy, r - 24, m.pos);
-      const outerPt = posToXY(cx, cy, r, m.pos);
+      const pt = posToXY(DIAL_CX, DIAL_CY, DIAL_R - 25, m.pos);
+      const outerPt = posToXY(DIAL_CX, DIAL_CY, DIAL_R, m.pos);
       return `
-        <line x1="${cx}" y1="${cy}" x2="${outerPt.x.toFixed(1)}" y2="${outerPt.y.toFixed(1)}" stroke="${m.isMe ? '#18181B' : '#71717A'}" stroke-width="${m.isMe ? '2.5' : '1.5'}" stroke-dasharray="${m.isMe ? '' : '3 3'}" opacity="0.85" />
-        <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="12" fill="${m.isMe ? '#18181B' : '#ffffff'}" stroke="${m.isMe ? '#DC2626' : '#D4D4D8'}" stroke-width="2" />
+        <line x1="${DIAL_CX}" y1="${DIAL_CY}" x2="${outerPt.x.toFixed(1)}" y2="${outerPt.y.toFixed(1)}" stroke="${m.isMe ? '#334155' : '#94a3b8'}" stroke-width="${m.isMe ? '2.6' : '1.6'}" stroke-dasharray="${m.isMe ? '' : '3 3'}" opacity="0.9" />
+        <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="12.5" fill="${m.isMe ? '#334155' : '#ffffff'}" stroke="${m.isMe ? '#DC2626' : '#CBD5E1'}" stroke-width="2" />
         <text x="${pt.x.toFixed(1)}" y="${(pt.y + 4).toFixed(1)}" text-anchor="middle" font-size="12">${m.avatar}</text>
       `;
     })
     .join('');
 
   return `
-    <svg class="wl-dial-svg" viewBox="0 0 300 164" aria-hidden="true">
-      <path d="${baseArc}" fill="none" stroke="#E4E4E7" stroke-width="26" stroke-linecap="butt" />
+    <svg
+      id="wl-dial-svg"
+      class="wl-dial-svg ${interactive ? 'interactive' : ''}"
+      viewBox="0 0 300 172"
+      role="${interactive ? 'slider' : 'img'}"
+      aria-label="心靈感應光譜轉盤"
+      ${interactive ? `aria-valuemin="0" aria-valuemax="100" aria-valuenow="${needlePos ?? 50}"` : ''}
+    >
+      <defs>
+        <filter id="wl-drop-shadow" x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#0f172a" flood-opacity="0.22" />
+        </filter>
+      </defs>
+      <path d="${baseArc}" fill="none" stroke="#E2E8F0" stroke-width="28" stroke-linecap="butt" />
+      <path d="${innerRim}" fill="none" stroke="#F1F5F9" stroke-width="2" />
+      ${ticks.join('')}
       ${targetBands}
       ${markerSvg}
       ${needleSvg}
@@ -169,11 +227,12 @@ export function renderWavelengthView({
     return;
   }
 
-  // 階段 2：大家滑動指針猜目標位置
+  // 階段 2：大家滑動指針猜目標位置（支援直接拖拉轉盤指針！）
   if (game.phase === 'wl_guess') {
     const guessedSet = new Set(game.guessedIds || []);
     const haveGuessed = guessedSet.has(state.userId);
     const initVal = typeof state.wlSliderVal === 'number' ? state.wlSliderVal : 50;
+    const canDrag = !amPsychic && !haveGuessed;
 
     mainEl.innerHTML = `
       ${renderHostOfflineBanner()}
@@ -181,7 +240,7 @@ export function renderWavelengthView({
       <section class="phase-banner">
         <div>
           <div class="phase-label">心靈感應・第 ${game.round}/${game.totalRounds} 題</div>
-          <h2 class="phase-title">${amPsychic ? '看大家怎麼解讀你的線索' : '滑動指針猜出目標刻度'}</h2>
+          <h2 class="phase-title">${amPsychic ? '看大家怎麼解讀你的線索' : '直接拖拉指針猜出刻度'}</h2>
         </div>
         <span class="progress-pill">${guessedSet.size}/${guessers.length} 已鎖定</span>
       </section>
@@ -195,6 +254,7 @@ export function renderWavelengthView({
         ${buildDialSvg({
           targetPos: amPsychic && typeof state.secret?.targetPos === 'number' ? state.secret.targetPos : null,
           needlePos: !amPsychic ? initVal : null,
+          interactive: canDrag,
         })}
         ${spectrumLabelsHtml}
 
@@ -207,9 +267,8 @@ export function renderWavelengthView({
                 </div>`
               : `<div class="wl-slider-wrap">
                   <div class="wl-slider-head">
-                    <span>向左偏</span>
+                    <span>👆 可直接拖拉轉盤指針</span>
                     <strong id="wl-slider-readout" class="tabular">刻度 ${initVal}</strong>
-                    <span>向右偏</span>
                   </div>
                   <input id="wl-range-input" class="wl-range" type="range" min="0" max="100" value="${initVal}" />
                   <button type="button" class="btn btn-accent btn-full" id="wl-lock-guess-btn" style="margin-top:10px;">
@@ -242,21 +301,69 @@ export function renderWavelengthView({
     `;
 
     document.getElementById('claim-host-btn')?.addEventListener('click', onClaimHost);
+    const dialSvg = document.getElementById('wl-dial-svg');
     const slider = document.getElementById('wl-range-input');
     const readout = document.getElementById('wl-slider-readout');
-    const needleLine = document.getElementById('wl-needle-line');
-    const needleTip = document.getElementById('wl-needle-tip');
+    const needlePoly = document.getElementById('wl-needle-poly');
+    const handleGroup = document.getElementById('wl-handle-group');
+
+    const applyNeedleValue = (rawVal) => {
+      const val = Math.max(0, Math.min(100, Math.round(rawVal)));
+      state.wlSliderVal = val;
+      if (slider && Number(slider.value) !== val) slider.value = String(val);
+      if (readout) readout.textContent = `刻度 ${val}`;
+      if (dialSvg) dialSvg.setAttribute('aria-valuenow', String(val));
+      needlePoly?.setAttribute('points', buildNeedlePolygonPoints(val));
+      const pt = posToXY(DIAL_CX, DIAL_CY, DIAL_R, val);
+      handleGroup?.setAttribute('transform', `translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})`);
+    };
 
     slider?.addEventListener('input', (e) => {
-      const val = Number(e.target.value);
-      state.wlSliderVal = val;
-      if (readout) readout.textContent = `刻度 ${val}`;
-      const pt = posToXY(150, 148, 106, val);
-      needleLine?.setAttribute('x2', pt.x.toFixed(1));
-      needleLine?.setAttribute('y2', pt.y.toFixed(1));
-      needleTip?.setAttribute('cx', pt.x.toFixed(1));
-      needleTip?.setAttribute('cy', pt.y.toFixed(1));
+      applyNeedleValue(Number(e.target.value));
     });
+
+    if (canDrag && dialSvg) {
+      let dragging = false;
+
+      const updateFromPointer = (e) => {
+        const rect = dialSvg.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const svgX = ((e.clientX - rect.left) / rect.width) * 300;
+        const svgY = ((e.clientY - rect.top) / rect.height) * 172;
+        const dx = svgX - DIAL_CX;
+        const dy = DIAL_CY - svgY;
+        let angle;
+        if (dy < 0) {
+          angle = dx < 0 ? Math.PI : 0;
+        } else {
+          angle = Math.atan2(dy, dx);
+        }
+        const pos = (1 - angle / Math.PI) * 100;
+        applyNeedleValue(pos);
+      };
+
+      dialSvg.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        dragging = true;
+        dialSvg.classList.add('dragging');
+        dialSvg.setPointerCapture?.(e.pointerId);
+        updateFromPointer(e);
+      });
+
+      dialSvg.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        e.preventDefault();
+        updateFromPointer(e);
+      });
+
+      const stopDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        dialSvg.classList.remove('dragging');
+      };
+      dialSvg.addEventListener('pointerup', stopDrag);
+      dialSvg.addEventListener('pointercancel', stopDrag);
+    }
 
     document.getElementById('wl-lock-guess-btn')?.addEventListener('click', () => {
       const val = Number(slider?.value ?? state.wlSliderVal ?? 50);

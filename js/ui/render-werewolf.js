@@ -89,9 +89,9 @@ export function renderWerewolfView({
         tabindex="0"
       >
         <div class="flip-card">
-          <div class="flip-face flip-front">
-            <div class="flip-seal">狼</div>
-            <strong>點擊翻開你的身分卡</strong>
+          <div class="flip-face flip-front ww-card-front">
+            <div class="flip-seal ww-seal">🌙</div>
+            <strong>點擊翻開你的秘密身分</strong>
             <span class="envelope-tip">別讓旁邊的玩家看到喔！</span>
           </div>
           <div class="flip-face flip-back">
