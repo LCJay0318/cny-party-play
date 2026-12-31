@@ -39,6 +39,15 @@ export const WW_ROLE_INFO = {
   },
 };
 
+export const WW_WOLF_SIGNALS = [
+  { id: 'kill_this', label: '🎯 刀這個！' },
+  { id: 'kill_seer', label: '🔮 先刀預言家' },
+  { id: 'watch_witch', label: '🧪 怕女巫救' },
+  { id: 'agree', label: '👍 我同意' },
+  { id: 'switch', label: '🔄 換一個目標' },
+  { id: 'bluff_god', label: '🤫 明天我跳神' },
+];
+
 export function wwRoleLabel(role) {
   const info = WW_ROLE_INFO[role];
   return info ? `${info.icon} ${info.name}` : '未知';
@@ -75,7 +84,7 @@ export function checkWerewolfWin(rolesByUid, deadIds = []) {
     return {
       winner: 'good',
       title: '🌅 好人陣營大獲全勝！',
-      reason: '所有狼人皆已被放逐出局，村莊迎來平安新年！',
+      reason: '所有狼人皆已被放逐出局，村莊迎來平安！',
     };
   }
   if (aliveWolves >= aliveGood) {
@@ -89,7 +98,7 @@ export function checkWerewolfWin(rolesByUid, deadIds = []) {
 }
 
 /**
- * 建立每位玩家的最新秘密資料（只在各自 secrets/{uid} 可見）
+ * 建立每位玩家的最新秘密資料（只在各自 secrets/{uid} 可見，狼隊暗號絕不外洩給好人）
  */
 export function buildWerewolfSecrets(matchId, players, hostMeta, nightVictimId = null) {
   const rolesByUid = hostMeta.rolesByUid || {};
@@ -101,6 +110,7 @@ export function buildWerewolfSecrets(matchId, players, hostMeta, nightVictimId =
     nameMap[p.id] = `${p.avatar} ${p.name}`;
   });
   const wolfTeam = wolfIds.map((uid) => ({ id: uid, label: nameMap[uid] || '狼同伴' }));
+  const wolfBoard = hostMeta.wolfBoard || { round: hostMeta.round || 1, aims: {}, signals: [] };
 
   const secretsByUid = {};
   players.forEach((p) => {
@@ -110,6 +120,7 @@ export function buildWerewolfSecrets(matchId, players, hostMeta, nightVictimId =
       matchId,
       role,
       wolfTeam: role === 'wolf' ? wolfTeam : [],
+      wolfBoard: role === 'wolf' ? wolfBoard : null,
       seerLog: role === 'seer' ? [...(hostMeta.seerLog || [])] : [],
       witchPotions: role === 'witch' ? { ...(hostMeta.witchPotions || { heal: true, poison: true }) } : null,
       nightVictimId: role === 'witch' ? nightVictimId : null,
@@ -146,6 +157,7 @@ export function buildNewWerewolfMatch(publicState) {
     seerLog: [],
     witchPotions: { heal: roleCounts.witch > 0, poison: roleCounts.witch > 0 },
     pendingKillId: null,
+    wolfBoard: { round: 1, aims: {}, signals: [] },
   };
 
   const secretsByUid = buildWerewolfSecrets(matchId, players, hostMeta, null);

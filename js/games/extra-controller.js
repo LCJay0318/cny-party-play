@@ -32,6 +32,7 @@ import {
 import {
   WEREWOLF_DEFAULT_SETTINGS,
   wwRoleLabel,
+  buildWerewolfSecrets,
   buildNewWerewolfMatch,
   resolveNightMain,
   finalizeDawn,
@@ -665,6 +666,66 @@ export async function runExtraHostCoordination({ state, isHost, getOrLoadHostMet
     const aliveWolves = alive.filter((p) => rolesByUid[p.id] === 'wolf');
     const aliveSeer = alive.find((p) => rolesByUid[p.id] === 'seer');
 
+    // 1. 即時同步狼隊友瞄準標記與一鍵暗號（僅寫入狼人的 secrets/{uid}，好人絕不可見）
+    const curBoard =
+      meta?.wolfBoard && meta.wolfBoard.round === game.round
+        ? meta.wolfBoard
+        : { round: game.round, aims: {}, signals: [] };
+    const nextAims = {};
+    let boardChanged = !meta?.wolfBoard || meta.wolfBoard.round !== game.round;
+    const nextSignals = Array.isArray(curBoard.signals) ? [...curBoard.signals] : [];
+    if (!state.handledWwSigTs) state.handledWwSigTs = {};
+
+    aliveWolves.forEach((w) => {
+      const act = actions[w.id];
+      const aimId =
+        act?.wwKillKey === nightKey && act.wwKillTarget
+          ? act.wwKillTarget
+          : act?.wwAimKey === nightKey && act.wwAimTarget
+            ? act.wwAimTarget
+            : null;
+      if (aimId) {
+        nextAims[w.id] = aimId;
+      }
+      if ((curBoard.aims?.[w.id] || null) !== (aimId || null)) {
+        boardChanged = true;
+      }
+      if (act?.wwSigKey === nightKey && act.wwSigLabel && act.wwSigTs > (state.handledWwSigTs[w.id] || 0)) {
+        state.handledWwSigTs[w.id] = act.wwSigTs;
+        nextSignals.push({
+          wolfId: w.id,
+          wolfName: `${w.avatar || ''}${w.name || '狼隊友'}`,
+          label: String(act.wwSigLabel).slice(0, 20),
+          ts: act.wwSigTs,
+        });
+        boardChanged = true;
+      }
+    });
+
+    if (boardChanged && meta) {
+      const trimmedSignals = nextSignals.slice(-8);
+      const nextMeta = {
+        ...meta,
+        round: game.round,
+        wolfBoard: { round: game.round, aims: nextAims, signals: trimmedSignals },
+      };
+      state.hostMetaCache = nextMeta;
+      const allSecrets = buildWerewolfSecrets(game.matchId, players, nextMeta, null);
+      const wolfOnlySecrets = {};
+      aliveWolves.forEach((w) => {
+        if (allSecrets[w.id]) wolfOnlySecrets[w.id] = allSecrets[w.id];
+      });
+      state.hostTransitionLock = true;
+      try {
+        await state.transport.writeHostMeta(state.roomCode, nextMeta);
+        if (Object.keys(wolfOnlySecrets).length > 0) {
+          await state.transport.writeSecrets(state.roomCode, wolfOnlySecrets);
+        }
+      } finally {
+        state.hostTransitionLock = false;
+      }
+    }
+
     const botWolvesNeed = aliveWolves.filter((p) => p.isBot && actions[p.id]?.wwKillKey !== nightKey);
     const botSeerNeeds = aliveSeer && aliveSeer.isBot && actions[aliveSeer.id]?.wwSeerKey !== nightKey;
 
@@ -677,8 +738,13 @@ export async function runExtraHostCoordination({ state, isHost, getOrLoadHostMet
           const pool = nonWolves.length > 0 ? nonWolves : alive;
           const target = pool[Math.floor(Math.random() * pool.length)];
           await state.transport.submitAction(state.roomCode, bw.id, {
+            wwAimKey: nightKey,
+            wwAimTarget: target.id,
             wwKillKey: nightKey,
             wwKillTarget: target.id,
+            wwSigKey: nightKey,
+            wwSigLabel: '🎯 刀這個！',
+            wwSigTs: Date.now(),
           });
         }
         if (botSeerNeeds) {
@@ -1436,6 +1502,7 @@ export function renderExtraGamePhase({
       isHost,
       escapeHtml,
       renderHostOfflineBanner,
+      soundFX,
       onClaimHost: handleClaimHost,
       onConfirmRole: async (flag) => {
         if (flag === '__rerender__') {
@@ -1453,9 +1520,26 @@ export function renderExtraGamePhase({
           game: { ...g, phase: 'ww_night_main', nightActedIds: [] },
         });
       },
+      onWolfAim: async (targetId) => {
+        soundFX.tap();
+        await state.transport.submitAction(state.roomCode, state.userId, {
+          wwAimKey: nightKey,
+          wwAimTarget: targetId,
+        });
+      },
+      onWolfSignal: async (label) => {
+        soundFX.tap();
+        await state.transport.submitAction(state.roomCode, state.userId, {
+          wwSigKey: nightKey,
+          wwSigLabel: label,
+          wwSigTs: Date.now(),
+        });
+      },
       onWolfKill: async (targetId) => {
         soundFX.vote();
         await state.transport.submitAction(state.roomCode, state.userId, {
+          wwAimKey: nightKey,
+          wwAimTarget: targetId,
           wwKillKey: nightKey,
           wwKillTarget: targetId,
         });
@@ -1503,12 +1587,21 @@ export function renderExtraGamePhase({
           await state.transport.updatePublic(state.roomCode, { game: { ...g, phase: 'ww_hunter' } });
           return;
         }
+        const nextRound = (g.round || 1) + 1;
+        const meta = await getOrLoadHostMeta();
+        if (meta) {
+          const nextMeta = { ...meta, round: nextRound, wolfBoard: { round: nextRound, aims: {}, signals: [] } };
+          state.hostMetaCache = nextMeta;
+          await state.transport.writeHostMeta(state.roomCode, nextMeta);
+          const nextSecrets = buildWerewolfSecrets(g.matchId, getOrderedPlayers(state.publicState), nextMeta, null);
+          await state.transport.writeSecrets(state.roomCode, nextSecrets);
+        }
         await state.transport.clearActions(state.roomCode);
         await state.transport.updatePublic(state.roomCode, {
           game: {
             ...g,
             phase: 'ww_night_main',
-            round: (g.round || 1) + 1,
+            round: nextRound,
             nightActedIds: [],
             votedIds: [],
             voteResult: null,

@@ -135,7 +135,7 @@ export function createLocalAdapter() {
     async writeSecrets(roomCode, secretsByUid) {
       const room = readRoom(roomCode);
       if (!room) return;
-      room.secrets = { ...secretsByUid };
+      room.secrets = { ...(room.secrets || {}), ...secretsByUid };
       writeRoom(roomCode, room, channel);
       notifyAll(roomCode);
     },

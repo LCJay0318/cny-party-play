@@ -1,6 +1,140 @@
-import { WW_ROLE_INFO, wwRoleLabel } from '../games/werewolf/engine.js';
+import { WW_ROLE_INFO, WW_WOLF_SIGNALS, wwRoleLabel } from '../games/werewolf/engine.js';
 import { getRoleCardArt } from './role-art.js';
 import { renderVoteHistoryCard } from './vote-history.js';
+
+/**
+ * 夜間「裝忙防破功」小遊戲（純本地互動，完全不佔資料庫流量）
+ * 支援兩種免思考點點小遊戲：✨ 抓流星（3×3 九宮格）與 🐑 數綿羊
+ */
+function ensureNightMiniState(state, nightKey) {
+  if (!state.nightMini || state.nightMini.key !== nightKey) {
+    state.nightMini = {
+      key: nightKey,
+      mode: state.nightMini?.mode || 'stars',
+      score: 0,
+      combo: 0,
+      activeIdx: Math.floor(Math.random() * 9),
+      isBonus: false,
+      sheepCount: 0,
+      sheepSlot: 1,
+      sheepIcon: '🐑',
+    };
+  }
+  return state.nightMini;
+}
+
+function renderNightMiniBody(mini) {
+  if (mini.mode === 'sheep') {
+    const slots = [0, 1, 2];
+    return `
+      <div class="nm-sheep-field" id="nm-sheep-field">
+        <div class="nm-sheep-fence" aria-hidden="true">🌲 🪵 🪵 🪵 🌲</div>
+        <div class="nm-sheep-row">
+          ${slots
+            .map((idx) => {
+              const active = idx === mini.sheepSlot;
+              return `
+              <button
+                type="button"
+                class="nm-sheep-spot ${active ? 'active' : ''}"
+                data-sheep-slot="${idx}"
+              >
+                ${active ? `<span class="nm-pop-icon">${mini.sheepIcon}</span>` : '<span class="nm-grass">🌿</span>'}
+              </button>`;
+            })
+            .join('')}
+        </div>
+        <div class="nm-hint">點小羊讓牠跳過柵欄！已數 <strong id="nm-sheep-num" class="tabular">${mini.sheepCount}</strong> 隻</div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="nm-star-grid" id="nm-star-grid">
+      ${Array.from({ length: 9 }, (_, idx) => {
+        const active = idx === mini.activeIdx;
+        const icon = active ? (mini.isBonus ? '🌟' : '⭐') : '·';
+        return `
+          <button
+            type="button"
+            class="nm-star-cell ${active ? (mini.isBonus ? 'active bonus' : 'active') : ''}"
+            data-star-idx="${idx}"
+          >${icon}</button>`;
+      }).join('')}
+    </div>
+    <div class="nm-hint">快點亮起的流星裝忙！得分 <strong id="nm-star-score" class="tabular">${mini.score}</strong> · 連擊 <strong id="nm-star-combo" class="tabular">${mini.combo}</strong></div>
+  `;
+}
+
+function renderNightBusyMiniGame(state, nightKey) {
+  const mini = ensureNightMiniState(state, nightKey);
+  return `
+    <section class="card nm-card" id="nm-card">
+      <div class="card-title-row">
+        <h3 class="card-title">🎭 裝忙防破功小遊戲</h3>
+        <div class="cn-log-filters" id="nm-mode-tabs">
+          <button type="button" class="cn-filter-pill ${mini.mode === 'stars' ? 'active' : ''}" data-nm-mode="stars">✨ 抓流星</button>
+          <button type="button" class="cn-filter-pill ${mini.mode === 'sheep' ? 'active' : ''}" data-nm-mode="sheep">🐑 數綿羊</button>
+        </div>
+      </div>
+      <div id="nm-body">${renderNightMiniBody(mini)}</div>
+    </section>
+  `;
+}
+
+function bindNightBusyMiniGame(state, nightKey, soundFX) {
+  const mini = ensureNightMiniState(state, nightKey);
+  const bodyEl = document.getElementById('nm-body');
+  if (!bodyEl) return;
+
+  const repaint = () => {
+    bodyEl.innerHTML = renderNightMiniBody(mini);
+  };
+
+  document.getElementById('nm-mode-tabs')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-nm-mode]');
+    if (!btn || btn.dataset.nmMode === mini.mode) return;
+    mini.mode = btn.dataset.nmMode;
+    soundFX?.tap?.();
+    document.querySelectorAll('#nm-mode-tabs [data-nm-mode]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.nmMode === mini.mode);
+    });
+    repaint();
+  });
+
+  bodyEl.addEventListener('click', (e) => {
+    const starBtn = e.target.closest('[data-star-idx]');
+    if (starBtn) {
+      const idx = Number(starBtn.dataset.starIdx);
+      if (idx === mini.activeIdx) {
+        mini.score += mini.isBonus ? 3 : 1;
+        mini.combo += 1;
+        let nextIdx = Math.floor(Math.random() * 9);
+        if (nextIdx === mini.activeIdx) nextIdx = (nextIdx + 1 + Math.floor(Math.random() * 7)) % 9;
+        mini.activeIdx = nextIdx;
+        mini.isBonus = Math.random() < 0.22;
+        soundFX?.tap?.();
+      } else {
+        mini.combo = 0;
+      }
+      repaint();
+      return;
+    }
+
+    const sheepBtn = e.target.closest('[data-sheep-slot]');
+    if (sheepBtn) {
+      const slot = Number(sheepBtn.dataset.sheepSlot);
+      if (slot === mini.sheepSlot) {
+        mini.sheepCount += 1;
+        const pool = [0, 1, 2].filter((s) => s !== mini.sheepSlot);
+        mini.sheepSlot = pool[Math.floor(Math.random() * pool.length)];
+        mini.sheepIcon = Math.random() < 0.14 ? '🦄' : Math.random() < 0.15 ? '🐕' : '🐑';
+        soundFX?.tap?.();
+        repaint();
+      }
+    }
+  });
+}
 
 /**
  * 渲染《迷你狼人殺》自動上帝畫面
@@ -11,9 +145,12 @@ export function renderWerewolfView({
   isHost,
   escapeHtml,
   renderHostOfflineBanner,
+  soundFX,
   onClaimHost,
   onConfirmRole,
   onSkipRoleReveal,
+  onWolfAim,
+  onWolfSignal,
   onWolfKill,
   onSeerInspect,
   onForceNightMain,
@@ -41,7 +178,7 @@ export function renderWerewolfView({
         ${
           state.miniPeekOpen
             ? `<span class="peek-word-shown">${roleMeta.icon} ${roleMeta.name}</span>`
-            : `<span class="peek-word-hidden">${amAlive ? '🐺 忘記自己的身分了嗎？' : '👻 你已出局（觀戰中）'}</span>`
+            : `<span class="peek-word-hidden">${amAlive ? '🌙 忘記自己的身分了嗎？' : '👻 你已出局（觀戰中）'}</span>`
         }
       </div>
       <button type="button" class="btn btn-sm btn-secondary" id="ww-peek-btn">
@@ -49,13 +186,6 @@ export function renderWerewolfView({
       </button>
     </div>
   `;
-
-  const bindPeek = () => {
-    document.getElementById('ww-peek-btn')?.addEventListener('click', () => {
-      state.miniPeekOpen = !state.miniPeekOpen;
-      renderWerewolfView(arguments[0]);
-    });
-  };
 
   // 階段 1：翻牌看身分
   if (game.phase === 'ww_role') {
@@ -162,76 +292,149 @@ export function renderWerewolfView({
     return;
   }
 
-  // 階段 2：天黑行動（狼人 + 預言家）
+  // 階段 2：天黑行動（狼人無聲暗號溝通 + 預言家查驗 + 其他人夜間裝忙小遊戲）
   if (game.phase === 'ww_night_main') {
+    const nightKey = `${game.matchId}_${game.round}`;
     const canWolfAct = amAlive && myRole === 'wolf';
     const canSeerAct = amAlive && myRole === 'seer';
     const acted = new Set(game.nightActedIds || []);
     const haveActed = acted.has(state.userId);
-    const seerLog = state.secret?.seerLog || [];
+    const seerLog = Array.isArray(state.secret?.seerLog) ? state.secret.seerLog : [];
+
+    // 狼隊即時瞄準與秘密暗號（僅限狼人 secret 讀得到）
+    const wolfBoard =
+      state.secret?.wolfBoard && state.secret.wolfBoard.round === game.round
+        ? state.secret.wolfBoard
+        : { aims: {}, signals: [] };
+    const aimsMap = wolfBoard.aims || {};
+    const signalsList = Array.isArray(wolfBoard.signals) ? wolfBoard.signals : [];
+    const myAim =
+      state.wwLocalAimKey === nightKey && state.wwLocalAim
+        ? state.wwLocalAim
+        : aimsMap[state.userId] || null;
+    const myAimPlayer = myAim ? pub.players?.[myAim] : null;
+    const wolfTeam = Array.isArray(state.secret?.wolfTeam) ? state.secret.wolfTeam : [];
+
+    // 整理每個目標被哪些狼隊友瞄準
+    const aimersByTarget = {};
+    Object.entries(aimsMap).forEach(([wId, tId]) => {
+      if (!tId) return;
+      if (!aimersByTarget[tId]) aimersByTarget[tId] = [];
+      const wp = pub.players?.[wId];
+      aimersByTarget[tId].push(wId === state.userId ? '你' : wp?.name || '隊友');
+    });
+
+    const showBusyGame = (!canWolfAct && !canSeerAct) || haveActed;
 
     mainEl.innerHTML = `
       ${renderHostOfflineBanner()}
 
       <section class="ww-night-banner">
         <div class="ww-night-moon">🌙</div>
-        <h2>第 ${game.round} 夜・天黑請閉眼</h2>
-        <p>${canWolfAct ? '狼人請選擇今晚襲擊的對象' : canSeerAct ? '預言家請選擇今晚查驗的對象' : '狼人與預言家正在悄悄行動，請假裝低頭滑手機保持自然…'}</p>
+        <h2>第 ${game.round} 夜・夜深人靜</h2>
+        <p>${
+          canWolfAct && !haveActed
+            ? '先點選目標與下方暗號跟狼隊友溝通，決定好再鎖定襲擊'
+            : canSeerAct && !haveActed
+              ? '預言家請選擇今晚要查驗的對象'
+              : '大家保持低頭滑手機！邊玩下方裝忙小遊戲邊等天亮…'
+        }</p>
       </section>
 
       ${renderRolePeek()}
 
       ${
-        canWolfAct
-          ? haveActed
-            ? `<section class="card card-subtle" style="text-align:center;">
-                <strong>✓ 已選定襲擊目標，等待其他夜晚角色完成…</strong>
-              </section>`
-            : `<section class="card">
+        canWolfAct && !haveActed
+          ? `<section class="card">
+              <div class="card-title-row">
+                <h3 class="card-title">🐺 瞄準今晚襲擊目標</h3>
+                <span class="badge badge-red">${wolfTeam.length > 1 ? `共 ${wolfTeam.length} 狼同步中` : '狼人行動'}</span>
+              </div>
+              <div class="vote-grid" id="ww-night-grid">
+                ${alive
+                  .map((p) => {
+                    const selected = myAim === p.id;
+                    const aimers = aimersByTarget[p.id] || [];
+                    return `
+                    <button type="button" class="vote-card ww-aim-card ${selected ? 'selected' : ''}" data-ww-target="${escapeHtml(p.id)}">
+                      <span class="vote-avatar">${escapeHtml(p.avatar)}</span>
+                      <span class="ww-aim-info">
+                        <span class="vote-name">${escapeHtml(p.name)}${p.id === state.userId ? '（你）' : ''}</span>
+                        ${
+                          aimers.length > 0
+                            ? `<span class="ww-aim-tag">🎯 ${escapeHtml(aimers.join('、'))}</span>`
+                            : ''
+                        }
+                      </span>
+                    </button>`;
+                  })
+                  .join('')}
+              </div>
+
+              <div class="ww-signal-box">
+                <div class="ww-signal-head">
+                  <span>💬 狼隊無聲暗號（免打字・僅狼人可見）</span>
+                </div>
+                <div class="ww-signal-feed">
+                  ${
+                    signalsList.length > 0
+                      ? signalsList
+                          .slice(-4)
+                          .map(
+                            (s) =>
+                              `<div class="ww-signal-msg"><strong>${escapeHtml(s.wolfName)}：</strong>${escapeHtml(s.label)}</div>`
+                          )
+                          .join('')
+                      : '<div class="helper-note">點選下方暗號按鈕即可即時通知狼隊友</div>'
+                  }
+                </div>
+                <div class="ww-signal-grid" id="ww-signal-grid">
+                  ${WW_WOLF_SIGNALS.map(
+                    (sig) => `
+                    <button type="button" class="ww-signal-btn" data-wolf-sig="${escapeHtml(sig.label)}">
+                      ${escapeHtml(sig.label)}
+                    </button>`
+                  ).join('')}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                class="btn btn-accent btn-full"
+                id="ww-wolf-confirm-btn"
+                style="margin-top:12px;"
+                ${myAim ? '' : 'disabled'}
+              >
+                ${myAimPlayer ? `🔪 確認鎖定襲擊「${escapeHtml(myAimPlayer.name)}」` : '請先點選一位目標'}
+              </button>
+            </section>`
+          : canSeerAct && !haveActed
+            ? `<section class="card">
                 <div class="card-title-row">
-                  <h3 class="card-title">🐺 選擇今晚襲擊目標</h3>
-                  <span class="badge badge-red">狼人行動</span>
+                  <h3 class="card-title">🔮 選擇今晚要查驗的玩家</h3>
+                  <span class="badge badge-jade">預言家行動</span>
                 </div>
                 <div class="vote-grid" id="ww-night-grid">
                   ${alive
+                    .filter((p) => p.id !== state.userId)
                     .map(
                       (p) => `
                     <button type="button" class="vote-card" data-ww-target="${escapeHtml(p.id)}">
                       <span class="vote-avatar">${escapeHtml(p.avatar)}</span>
-                      <span class="vote-name">${escapeHtml(p.name)}${p.id === state.userId ? '（你）' : ''}</span>
+                      <span class="vote-name">${escapeHtml(p.name)}</span>
                     </button>`
                     )
                     .join('')}
                 </div>
               </section>`
-          : canSeerAct
-            ? haveActed
+            : haveActed
               ? `<section class="card card-subtle" style="text-align:center;">
-                  <strong>✓ 已送出查驗目標，天亮後立刻顯示結果！</strong>
+                  <strong>✓ 你已完成今晚行動！繼續玩下方小遊戲裝忙等天亮…</strong>
                 </section>`
-              : `<section class="card">
-                  <div class="card-title-row">
-                    <h3 class="card-title">🔮 選擇今晚要查驗的玩家</h3>
-                    <span class="badge badge-jade">預言家行動</span>
-                  </div>
-                  <div class="vote-grid" id="ww-night-grid">
-                    ${alive
-                      .filter((p) => p.id !== state.userId)
-                      .map(
-                        (p) => `
-                      <button type="button" class="vote-card" data-ww-target="${escapeHtml(p.id)}">
-                        <span class="vote-avatar">${escapeHtml(p.avatar)}</span>
-                        <span class="vote-name">${escapeHtml(p.name)}</span>
-                      </button>`
-                      )
-                      .join('')}
-                  </div>
-                </section>`
-            : `<section class="card card-subtle" style="text-align:center;padding:18px 14px;">
-                <strong style="font-size:15px;">😴 你今晚不需要行動</strong>
-                <p class="helper-note" style="margin-top:4px;">為了不洩漏身分，大家可以一起假裝看手機螢幕喔！</p>
-              </section>`
+              : ''
       }
+
+      ${showBusyGame ? renderNightBusyMiniGame(state, nightKey) : ''}
 
       ${
         myRole === 'seer' && seerLog.length > 0
@@ -241,7 +444,7 @@ export function renderWerewolfView({
                 ${seerLog
                   .map(
                     (l) =>
-                      `<div class="clue-item">第 ${l.night} 夜查驗 <strong>${escapeHtml(l.targetName)}</strong> → ${l.isWolf ? '<span style="color:var(--accent);font-weight:800;">🐺 狼人！</span>' : '<span style="color:var(--teal-ink);font-weight:800;">✨ 好人</span>'}</div>`
+                      `<div class="clue-item">第 ${l.night} 夜查驗 <strong>${escapeHtml(l.targetName)}</strong> → ${l.isWolf ? '<span style="color:var(--coral);font-weight:800;">🐺 狼人！</span>' : '<span style="color:var(--teal-ink);font-weight:800;">✨ 好人</span>'}</div>`
                   )
                   .join('')}
               </div>
@@ -264,15 +467,34 @@ export function renderWerewolfView({
     document.getElementById('ww-night-grid')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-ww-target]');
       if (!btn) return;
-      if (canWolfAct) onWolfKill(btn.dataset.wwTarget);
-      else if (canSeerAct) onSeerInspect(btn.dataset.wwTarget);
+      if (canWolfAct) {
+        state.wwLocalAimKey = nightKey;
+        state.wwLocalAim = btn.dataset.wwTarget;
+        onWolfAim?.(btn.dataset.wwTarget);
+        onConfirmRole?.('__rerender__');
+      } else if (canSeerAct) {
+        onSeerInspect(btn.dataset.wwTarget);
+      }
     });
+    document.getElementById('ww-signal-grid')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-wolf-sig]');
+      if (!btn) return;
+      onWolfSignal?.(btn.dataset.wolfSig);
+    });
+    document.getElementById('ww-wolf-confirm-btn')?.addEventListener('click', () => {
+      if (!myAim) return;
+      onWolfKill(myAim);
+    });
+    if (showBusyGame) {
+      bindNightBusyMiniGame(state, nightKey, soundFX);
+    }
     document.getElementById('ww-force-night-btn')?.addEventListener('click', onForceNightMain);
     return;
   }
 
-  // 階段 2B：女巫回合
+  // 階段 2B：女巫回合（非女巫玩家可繼續玩裝忙小遊戲）
   if (game.phase === 'ww_night_witch') {
+    const nightKey = `${game.matchId}_${game.round}`;
     const amWitch = amAlive && myRole === 'witch';
     const potions = state.secret?.witchPotions || { heal: false, poison: false };
     const victimId = state.secret?.nightVictimId || null;
@@ -283,8 +505,8 @@ export function renderWerewolfView({
 
       <section class="ww-night-banner">
         <div class="ww-night-moon">🧪</div>
-        <h2>第 ${game.round} 夜・女巫時刻</h2>
-        <p>${amWitch ? '請決定今晚是否使用解藥或毒藥' : '女巫正在斟酌藥水…其他人保持自然別偷看旁邊喔！'}</p>
+        <h2>第 ${game.round} 夜・夜色漸深</h2>
+        <p>${amWitch ? '女巫請決定今晚是否使用解藥或毒藥' : '繼續低頭玩裝忙小遊戲，天亮後會自動響起通知！'}</p>
       </section>
 
       ${
@@ -325,10 +547,7 @@ export function renderWerewolfView({
                   : ''
               }
             </section>`
-          : `<section class="card card-subtle" style="text-align:center;padding:18px 14px;">
-              <strong style="font-size:15px;">🌙 靜候天亮…</strong>
-              <p class="helper-note" style="margin-top:4px;">女巫完成決定後，大家手機就會同步天亮！</p>
-            </section>`
+          : renderNightBusyMiniGame(state, nightKey)
       }
 
       ${
@@ -346,6 +565,9 @@ export function renderWerewolfView({
       if (!btn) return;
       onWitchAction('poison', btn.dataset.poisonId);
     });
+    if (!amWitch) {
+      bindNightBusyMiniGame(state, nightKey, soundFX);
+    }
     document.getElementById('ww-force-witch-btn')?.addEventListener('click', onForceWitch);
     return;
   }

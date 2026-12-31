@@ -2905,6 +2905,202 @@ body {
   font-size: 11.5px;
 }
 
+/* ==========================================================================
+   狼人無聲暗號 & 夜間裝忙小遊戲 (Wolf Signals & Night Busy Mini-Games)
+   ========================================================================== */
+
+.ww-aim-card {
+  align-items: center;
+}
+
+.ww-aim-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 2px;
+}
+
+.ww-aim-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #b54539;
+  background: var(--coral-soft);
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ww-signal-box {
+  margin-top: 12px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: var(--bg-paper);
+  border: 1px solid var(--border);
+}
+
+.ww-signal-head {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.ww-signal-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.ww-signal-msg {
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--ink);
+  animation: card-pop 0.24s var(--ease-spring);
+}
+
+.ww-signal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.ww-signal-btn {
+  padding: 8px 6px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s var(--ease-spring), border-color 0.14s ease, background 0.14s ease;
+}
+
+.ww-signal-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ww-signal-btn:active {
+  transform: scale(0.95);
+}
+
+/* Night Busy Mini-Game */
+.nm-card {
+  background: linear-gradient(155deg, #f5f4ff 0%, #eceeff 100%);
+  border-color: var(--accent-border);
+}
+
+.nm-star-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  max-width: 240px;
+  margin: 4px auto 8px;
+}
+
+.nm-star-cell {
+  height: 54px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: rgba(61, 72, 120, 0.08);
+  color: var(--ink-muted);
+  font-size: 20px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s var(--ease-spring), background 0.14s ease, border-color 0.14s ease;
+}
+
+.nm-star-cell:active {
+  transform: scale(0.92);
+}
+
+.nm-star-cell.active {
+  background: linear-gradient(135deg, #5b5bd6 0%, #7c5ce6 100%);
+  border-color: #4c4cc4;
+  color: #ffffff;
+  font-size: 24px;
+  box-shadow: 0 5px 14px rgba(91, 91, 214, 0.32);
+  animation: card-pop 0.22s var(--ease-spring);
+}
+
+.nm-star-cell.active.bonus {
+  background: linear-gradient(135deg, #e89b2d 0%, #f59e0b 100%);
+  border-color: #d97706;
+  box-shadow: 0 5px 16px rgba(245, 158, 11, 0.36);
+}
+
+.nm-sheep-field {
+  padding: 8px 6px 2px;
+  text-align: center;
+}
+
+.nm-sheep-fence {
+  font-size: 16px;
+  letter-spacing: 0.15em;
+  margin-bottom: 8px;
+  opacity: 0.85;
+}
+
+.nm-sheep-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.nm-sheep-spot {
+  height: 64px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-card);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s var(--ease-spring), border-color 0.14s ease;
+}
+
+.nm-sheep-spot.active {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+  box-shadow: 0 4px 12px rgba(15, 155, 142, 0.2);
+}
+
+.nm-sheep-spot:active {
+  transform: scale(0.93);
+}
+
+.nm-pop-icon {
+  font-size: 30px;
+  line-height: 1;
+  animation: card-pop 0.22s var(--ease-spring);
+}
+
+.nm-grass {
+  font-size: 18px;
+  opacity: 0.45;
+}
+
+.nm-hint {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
 /* Toast */
 .toast-container {
   position: fixed;
