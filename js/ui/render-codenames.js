@@ -3,6 +3,49 @@ import { validateCodenamesClue } from '../games/codenames/engine.js';
 /**
  * 渲染《機密代碼》畫面（分隊設定 + 隊長密圖/隊員翻牌 5x5 棋盤）
  */
+/**
+ * 共用：渲染《機密代碼》各隊每輪提示與翻開卡片紀錄（供對局中與結算頁使用）
+ */
+export function renderCodenamesHistoryItems(clueLog, escapeHtml, filterTeam = 'all') {
+  const list = Array.isArray(clueLog) ? clueLog : [];
+  const filtered = filterTeam === 'all' ? list : list.filter((e) => e.team === filterTeam);
+  if (filtered.length === 0) {
+    return '<div class="helper-note" style="text-align:center;padding:8px 0;">尚無回合紀錄</div>';
+  }
+
+  return filtered
+    .slice()
+    .reverse()
+    .map((entry, revIdx) => {
+      const turnNum = entry.turn || filtered.length - revIdx;
+      const isRed = entry.team === 'red';
+      const picks = Array.isArray(entry.picks) ? entry.picks : [];
+      const countText = entry.count === 0 ? '∞' : entry.count;
+      return `
+        <div class="cn-log-row ${isRed ? 'red' : 'blue'}">
+          <div class="cn-log-head">
+            <span class="cn-log-team">${isRed ? '🔴 紅隊' : '🔵 藍隊'} · 第 ${turnNum} 輪</span>
+            <strong class="cn-log-clue">「${escapeHtml(entry.word)}」× ${countText}</strong>
+          </div>
+          <div class="cn-log-picks">
+            ${
+              picks.length > 0
+                ? picks
+                    .map((pk) => {
+                      const icon = pk.color === 'red' ? '🔴' : pk.color === 'blue' ? '🔵' : pk.color === 'assassin' ? '☠️' : '⬜';
+                      return `<span class="cn-pick-chip color-${pk.color}">${escapeHtml(pk.word)} ${icon}</span>`;
+                    })
+                    .join('')
+                : '<span class="cn-pick-empty">尚未翻牌</span>'
+            }
+            ${entry.endedByPass ? '<span class="cn-pick-chip pass">⏭️ 結束回合</span>' : ''}
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
 export function renderCodenamesView({
   mainEl,
   state,
@@ -124,6 +167,8 @@ export function renderCodenamesView({
   const canGiveClue = game.phase === 'cn_clue' && isMyTeamTurn && amSpymaster;
   const canGuess = game.phase === 'cn_guess' && isMyTeamTurn && !amSpymaster;
   const isFiveCols = (game.board || []).length > 20;
+  const clueLog = Array.isArray(game.clueLog) ? game.clueLog : [];
+  const logFilter = state.cnLogFilter || 'all';
 
   mainEl.innerHTML = `
     ${renderHostOfflineBanner()}
@@ -243,9 +288,36 @@ export function renderCodenamesView({
               </strong>
             </section>`
     }
+
+    <section class="card">
+      <div class="card-title-row">
+        <h3 class="card-title">🗂️ 各隊每輪提示與翻牌紀錄</h3>
+        <div class="cn-log-filters" id="cn-log-filters">
+          <button type="button" class="cn-filter-pill ${logFilter === 'all' ? 'active' : ''}" data-log-filter="all">全部 (${clueLog.length})</button>
+          <button type="button" class="cn-filter-pill ${logFilter === 'red' ? 'active' : ''}" data-log-filter="red">🔴 紅</button>
+          <button type="button" class="cn-filter-pill ${logFilter === 'blue' ? 'active' : ''}" data-log-filter="blue">🔵 藍</button>
+        </div>
+      </div>
+      <div class="cn-log-list" id="cn-log-list">
+        ${renderCodenamesHistoryItems(clueLog, escapeHtml, logFilter)}
+      </div>
+    </section>
   `;
 
   document.getElementById('claim-host-btn')?.addEventListener('click', onClaimHost);
+
+  document.getElementById('cn-log-filters')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-log-filter]');
+    if (!btn) return;
+    state.cnLogFilter = btn.dataset.logFilter;
+    document.querySelectorAll('#cn-log-filters [data-log-filter]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.logFilter === state.cnLogFilter);
+    });
+    const listEl = document.getElementById('cn-log-list');
+    if (listEl) {
+      listEl.innerHTML = renderCodenamesHistoryItems(clueLog, escapeHtml, state.cnLogFilter);
+    }
+  });
 
   const sendClue = () => {
     const word = (document.getElementById('cn-clue-word')?.value || '').trim();

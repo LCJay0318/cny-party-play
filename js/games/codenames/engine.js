@@ -192,12 +192,28 @@ export function resolveCodenamesPick(publicState, hostMeta, tileIdx, pickerId) {
     blue: board.filter((t, i) => !t.revealed && hostMeta.keymap[i] === 'blue').length,
   };
 
+  // 將本張翻開的卡片寫入當前回合的提示紀錄
+  const clueLog = Array.isArray(game.clueLog)
+    ? game.clueLog.map((entry) => ({
+        ...entry,
+        picks: Array.isArray(entry.picks) ? [...entry.picks] : [],
+      }))
+    : [];
+  if (clueLog.length > 0) {
+    clueLog[clueLog.length - 1].picks.push({
+      word: tile.word,
+      color: trueColor,
+      pickerName,
+    });
+  }
+
   // 1. 踩到黑衣殺手 -> 立即落敗！
   if (trueColor === 'assassin') {
     return buildCodenamesGameOver(publicState, hostMeta, {
       winnerTeam: otherTeam,
       board,
       remaining,
+      clueLog,
       reason: `${teamLabel}的 ${pickerName} 不慎翻開了黑衣殺手「${tile.word}」☠️，${otherTeam === 'red' ? '🔴 紅隊' : '🔵 藍隊'}直接獲勝！`,
     });
   }
@@ -209,6 +225,7 @@ export function resolveCodenamesPick(publicState, hostMeta, tileIdx, pickerId) {
       winnerTeam,
       board,
       remaining,
+      clueLog,
       reason: `${winnerTeam === 'red' ? '🔴 紅隊' : '🔵 藍隊'}率先找齊所有己方機密特務，任務圓滿成功！`,
     });
   }
@@ -224,6 +241,7 @@ export function resolveCodenamesPick(publicState, hostMeta, tileIdx, pickerId) {
         activeTeam: keepTurn ? activeTeam : otherTeam,
         board,
         remaining,
+        clueLog,
         currentClue: keepTurn ? { ...game.currentClue, guessesLeft: nextGuessesLeft } : null,
         lastEvent: keepTurn
           ? `✅ ${pickerName} 翻中「${tile.word}」！${teamLabel}可繼續猜或結束回合`
@@ -241,6 +259,7 @@ export function resolveCodenamesPick(publicState, hostMeta, tileIdx, pickerId) {
       activeTeam: otherTeam,
       board,
       remaining,
+      clueLog,
       currentClue: null,
       lastEvent: `${pickerName} 翻開「${tile.word}」竟是${hitLabel}！回合結束，換${otherTeam === 'red' ? '🔴 紅隊' : '🔵 藍隊'}`,
     },
@@ -250,13 +269,14 @@ export function resolveCodenamesPick(publicState, hostMeta, tileIdx, pickerId) {
 /**
  * 結算整局《機密代碼》與紅包榜
  */
-export function buildCodenamesGameOver(publicState, hostMeta, { winnerTeam, board, remaining, reason }) {
+export function buildCodenamesGameOver(publicState, hostMeta, { winnerTeam, board, remaining, clueLog, reason }) {
   const players = { ...(publicState.players || {}) };
   const game = publicState.game;
   const fullBoard = board.map((t, i) => ({
     ...t,
     color: hostMeta?.keymap?.[i] || t.color || 'neutral',
   }));
+  const finalClueLog = Array.isArray(clueLog) ? clueLog : Array.isArray(game.clueLog) ? game.clueLog : [];
   const winners = new Set(game.teams?.[winnerTeam] || []);
   const scoreDeltas = {};
 
@@ -276,6 +296,7 @@ export function buildCodenamesGameOver(publicState, hostMeta, { winnerTeam, boar
       phase: 'gameover',
       board: fullBoard,
       remaining,
+      clueLog: finalClueLog,
       currentClue: null,
       lastEvent: reason,
       revealedSummary: {
@@ -286,6 +307,7 @@ export function buildCodenamesGameOver(publicState, hostMeta, { winnerTeam, boar
         reason,
         teams: game.teams,
         spymasters: game.spymasters,
+        clueLog: finalClueLog,
         scoreDeltas,
       },
     },

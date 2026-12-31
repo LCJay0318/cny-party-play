@@ -2486,6 +2486,131 @@ body {
   line-height: 1;
 }
 
+/* Codenames Turn History Log */
+.cn-log-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cn-filter-pill {
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.cn-filter-pill.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+}
+
+.cn-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.cn-log-row {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-paper);
+  border: 1px solid var(--border);
+  border-left-width: 3.5px;
+}
+
+.cn-log-row.red {
+  border-left-color: #dc2626;
+}
+
+.cn-log-row.blue {
+  border-left-color: #2563eb;
+}
+
+.cn-log-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.cn-log-team {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.cn-log-clue {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.cn-log-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.cn-pick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--ink);
+}
+
+.cn-pick-chip.color-red {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-hover);
+}
+
+.cn-pick-chip.color-blue {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+.cn-pick-chip.color-neutral {
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
+  color: var(--ink-secondary);
+}
+
+.cn-pick-chip.color-assassin {
+  background: #18181b;
+  border-color: #18181b;
+  color: #fca5a5;
+}
+
+.cn-pick-chip.pass {
+  background: var(--bg-subtle);
+  color: var(--ink-muted);
+  border-style: dashed;
+}
+
+.cn-pick-empty {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
 /* Toast */
 .toast-container {
   position: fixed;

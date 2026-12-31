@@ -54,7 +54,7 @@ import { renderBluffView } from '../ui/render-bluff.js';
 import { renderWavelengthView } from '../ui/render-wavelength.js';
 import { renderDrawGuessView } from '../ui/render-drawguess.js';
 import { renderWerewolfView } from '../ui/render-werewolf.js';
-import { renderCodenamesView } from '../ui/render-codenames.js';
+import { renderCodenamesView, renderCodenamesHistoryItems } from '../ui/render-codenames.js';
 
 export const EXTRA_GAME_IDS = new Set([
   'bluff_master',
@@ -1193,11 +1193,18 @@ async function hostAcceptCodenamesClue({ state, isHost, word, count }) {
   const cleanWord = String(word || '').trim().slice(0, 8);
   const num = Number(count);
   const guessesLeft = num === 0 ? 9 : Math.max(1, num) + 1;
+  const prevLog = Array.isArray(game.clueLog) ? game.clueLog : [];
+  const spyId = game.spymasters?.[game.activeTeam];
+  const spyName = state.publicState.players?.[spyId]?.name || '隊長';
   const clueObj = {
+    turn: prevLog.length + 1,
     team: game.activeTeam,
+    spymasterName: spyName,
     word: cleanWord,
     count: num,
     guessesLeft,
+    picks: [],
+    endedByPass: false,
   };
   state.hostTransitionLock = true;
   try {
@@ -1206,7 +1213,7 @@ async function hostAcceptCodenamesClue({ state, isHost, word, count }) {
         ...game,
         phase: 'cn_guess',
         currentClue: clueObj,
-        clueLog: [...(game.clueLog || []), clueObj],
+        clueLog: [...prevLog, clueObj],
         lastEvent: `${game.activeTeam === 'red' ? '🔴 紅隊' : '🔵 藍隊'}隊長給出線索「${cleanWord}」× ${num === 0 ? '∞' : num}`,
       },
     });
@@ -1235,6 +1242,10 @@ async function hostPassCodenamesTurn({ state, isHost }) {
   const game = state.publicState.game;
   if (game?.phase !== 'cn_guess') return;
   const other = game.activeTeam === 'red' ? 'blue' : 'red';
+  const nextLog = Array.isArray(game.clueLog) ? game.clueLog.map((e) => ({ ...e })) : [];
+  if (nextLog.length > 0) {
+    nextLog[nextLog.length - 1].endedByPass = true;
+  }
   state.hostTransitionLock = true;
   try {
     await state.transport.updatePublic(state.roomCode, {
@@ -1242,6 +1253,7 @@ async function hostPassCodenamesTurn({ state, isHost }) {
         ...game,
         phase: 'cn_clue',
         activeTeam: other,
+        clueLog: nextLog,
         currentClue: null,
         lastEvent: `${game.activeTeam === 'red' ? '🔴 紅隊' : '🔵 藍隊'}見好就收結束回合，換${other === 'red' ? '🔴 紅隊' : '🔵 藍隊'}！`,
       },
@@ -1675,6 +1687,11 @@ export function renderExtraGameOverDetail(gId, summary, game, escapeHtml) {
 
   if (gId === 'codenames' && Array.isArray(game?.board) && game.board.length > 0) {
     const isFive = game.board.length > 20;
+    const clueLog = Array.isArray(summary.clueLog)
+      ? summary.clueLog
+      : Array.isArray(game.clueLog)
+        ? game.clueLog
+        : [];
     return `
       <section class="card" style="padding:10px;">
         <div class="card-title-row">
@@ -1692,6 +1709,19 @@ export function renderExtraGameOverDetail(gId, summary, game, escapeHtml) {
             .join('')}
         </div>
       </section>
+      ${
+        clueLog.length > 0
+          ? `<section class="card">
+              <div class="card-title-row">
+                <h3 class="card-title">🗂️ 本局各隊每輪提示與翻牌回顧</h3>
+                <span class="badge badge-muted">共 ${clueLog.length} 輪</span>
+              </div>
+              <div class="cn-log-list">
+                ${renderCodenamesHistoryItems(clueLog, escapeHtml, 'all')}
+              </div>
+            </section>`
+          : ''
+      }
     `;
   }
 
