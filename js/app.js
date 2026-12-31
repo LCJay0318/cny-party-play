@@ -116,7 +116,7 @@ function saveProfile() {
 
 function readRoomFromUrl() {
   const params = new URLSearchParams(window.location.search);
-  return (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  return (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
 }
 
 function buildInviteUrl(roomCode) {
@@ -1016,14 +1016,14 @@ async function handleCreateRoom() {
 
 async function handleJoinRoom(codeOverride = null) {
   const name = state.profile.name.trim();
-  const code = (codeOverride || state.joinCodeInput || '').trim().toUpperCase();
+  const code = (codeOverride || state.joinCodeInput || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
 
   if (!name) {
-    showToast('請先輸入你的過年暱稱');
+    showToast('請先輸入你的暱稱');
     document.getElementById('nickname-input')?.focus();
     return;
   }
-  if (code.length < 4) {
+  if (code.length !== 4) {
     showToast('請輸入 4 碼房號');
     document.getElementById('room-code-input')?.focus();
     return;
@@ -1386,7 +1386,7 @@ function renderHome() {
           id="room-code-input"
           class="input input-code"
           type="text"
-          maxlength="6"
+          maxlength="4"
           placeholder="4碼房號"
           value="${escapeHtml(state.joinCodeInput)}"
           aria-label="輸入 4 碼房號"
@@ -1404,7 +1404,7 @@ function renderHome() {
   });
 
   document.getElementById('room-code-input')?.addEventListener('input', (e) => {
-    const clean = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    const clean = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
     e.target.value = clean;
     state.joinCodeInput = clean;
   });
