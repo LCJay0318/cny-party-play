@@ -1107,7 +1107,12 @@ async function hostResolveWerewolfNightMain({ state, isHost, getOrLoadHostMeta }
     state.hostMetaCache = res.nextHostMeta;
     await state.transport.writeHostMeta(state.roomCode, res.nextHostMeta);
     await state.transport.writeSecrets(state.roomCode, res.secretsByUid);
-    await state.transport.updatePublic(state.roomCode, { game: res.nextGame });
+    if (!res.needsWitch && res.nextGame?.winInfo) {
+      const over = buildWerewolfGameOver({ ...pub, game: res.nextGame }, res.nextHostMeta, res.nextGame.dawnText);
+      await state.transport.updatePublic(state.roomCode, over);
+    } else {
+      await state.transport.updatePublic(state.roomCode, { game: res.nextGame });
+    }
   } finally {
     state.hostTransitionLock = false;
   }
@@ -1123,7 +1128,12 @@ async function hostResolveWerewolfWitch({ state, isHost, getOrLoadHostMeta, deci
     state.hostMetaCache = res.nextHostMeta;
     await state.transport.writeHostMeta(state.roomCode, res.nextHostMeta);
     await state.transport.writeSecrets(state.roomCode, res.secretsByUid);
-    await state.transport.updatePublic(state.roomCode, { game: res.nextGame });
+    if (res.nextGame?.winInfo) {
+      const over = buildWerewolfGameOver({ ...pub, game: res.nextGame }, res.nextHostMeta, res.nextGame.dawnText);
+      await state.transport.updatePublic(state.roomCode, over);
+    } else {
+      await state.transport.updatePublic(state.roomCode, { game: res.nextGame });
+    }
   } finally {
     state.hostTransitionLock = false;
   }
@@ -1150,7 +1160,12 @@ async function hostResolveHunter({ state, isHost, getOrLoadHostMeta, targetId })
     const pub = state.publicState;
     const meta = await getOrLoadHostMeta();
     const patch = resolveHunterShot(pub, meta, targetId);
-    await state.transport.updatePublic(state.roomCode, patch);
+    if (patch.game?.winInfo) {
+      const over = buildWerewolfGameOver({ ...pub, game: patch.game }, meta, patch.game.dawnText);
+      await state.transport.updatePublic(state.roomCode, over);
+    } else {
+      await state.transport.updatePublic(state.roomCode, patch);
+    }
   } finally {
     state.hostTransitionLock = false;
   }

@@ -417,7 +417,7 @@ export function resolveHunterShot(publicState, hostMeta, targetId) {
 /**
  * 結算整局《迷你狼人殺》與紅包獎勵
  */
-export function buildWerewolfGameOver(publicState, hostMeta) {
+export function buildWerewolfGameOver(publicState, hostMeta, eventPrefix = '') {
   const game = publicState.game;
   const players = { ...(publicState.players || {}) };
   const rolesByUid = hostMeta?.rolesByUid || {};
@@ -441,6 +441,8 @@ export function buildWerewolfGameOver(publicState, hostMeta) {
     };
   });
 
+  const combinedReason = eventPrefix ? `${eventPrefix} · ${winInfo.reason}` : winInfo.reason;
+
   return {
     players,
     game: {
@@ -450,7 +452,7 @@ export function buildWerewolfGameOver(publicState, hostMeta) {
         gameId: 'werewolf',
         winner: winInfo.winner === 'good' ? 'civilians' : 'undercover',
         title: winInfo.title,
-        reason: winInfo.reason,
+        reason: combinedReason,
         rolesByUid,
         scoreDeltas,
       },

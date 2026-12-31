@@ -4,15 +4,17 @@
  */
 
 const ROLE_SVGS = {
-  // 🐺 狼人：完整狼頭剪影＋彎月
+  // 🐺 狼人：對稱狼頭剪影＋彎月
   wolf: `
     <svg viewBox="0 0 88 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      <path d="M68 9 A11 11 0 1 0 79 25 A8.5 8.5 0 1 1 68 9 Z" fill="#E06356" opacity="0.45" />
-      <path d="M18 52 L24 27 L31 12 L38 22 L47 22 L54 12 L59 27 L64 36 L54 44 L44 52 L32 52 Z" fill="#D4504A" opacity="0.34" />
-      <polygon points="34,30 39,28 38,33" fill="#FFF5F5" opacity="0.92" />
-      <polygon points="51,30 46,28 47,33" fill="#FFF5F5" opacity="0.92" />
-      <polygon points="41,38 45,38 43,42" fill="#9E2B2B" opacity="0.45" />
-      <circle cx="16" cy="14" r="2" fill="#E06356" opacity="0.45" />
+      <path d="M71 8 A9.5 9.5 0 1 0 80 22 A7.2 7.2 0 1 1 71 8 Z" fill="#E06356" opacity="0.48" />
+      <path d="M40 20 L28 9 L24 25 L19 34 L27 42 L40 52 L53 42 L61 34 L56 25 L52 9 Z" fill="#D4504A" opacity="0.34" />
+      <polygon points="29,14 33,21 26,23" fill="#B83B35" opacity="0.28" />
+      <polygon points="51,14 47,21 54,23" fill="#B83B35" opacity="0.28" />
+      <polygon points="30,29 36,31 32,33" fill="#FFF5F5" opacity="0.95" />
+      <polygon points="50,29 44,31 48,33" fill="#FFF5F5" opacity="0.95" />
+      <polygon points="37,40 43,40 40,44" fill="#9E2B2B" opacity="0.52" />
+      <circle cx="14" cy="14" r="1.8" fill="#E06356" opacity="0.45" />
     </svg>`,
 
   // 🔮 預言家：完整水晶球＋底座＋魔法星芒
